@@ -82,6 +82,9 @@ attribute, and templates/docs that list variants. Removing one means the same in
   is not a column. Space-separated lists only work for `~=` selectors (`s-hide-on="sm lg"`,
   `s-flex="wrap"`). Exception: `s-show-on` takes one breakpoint, because a list hides the
   element at every width. The consistency test enforces this.
+- **Presence-only attributes take no value**: `<input s-input>`, not `s-input="error"` (it
+  matches `[s-input]` but nothing styles the value). Only attributes the CSS reads with `attr()`
+  (`s-tooltip`) take free text, and only those may be typed `string`.
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
   omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
 - **Types are easy to break silently**: an augmentation that doesn't merge, or a typo in a
@@ -91,8 +94,8 @@ attribute, and templates/docs that list variants. Removing one means the same in
   `interface HTMLAttributes<T>` named `T`, augment `'vue'` (not `'@vue/runtime-dom'`, which
   pnpm and Bun installs can't resolve), and keep `.js` extensions on relative imports.
 - **Template bindings are checked too**: `s-badge={variant}` is checked against the prop's type
-  (string literal unions, local aliases, `props.` prefixes, ternaries). If the check can't read a
-  binding it fails; rewrite it so it can, or as a last resort list it in `UNCHECKED_BINDINGS`
+  (string literal unions, local aliases, `props.` prefixes, `??`/`||`, and ternaries on
+  `prop === 'value'`, narrowed per branch). If the check can't read a binding it fails; rewrite it so it can, or as a last resort list it in `UNCHECKED_BINDINGS`
   with the reason.
 - **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES` in the
   consistency test. Do not add to it to make a test pass; fix the CSS or the docs.

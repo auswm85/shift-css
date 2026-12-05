@@ -15,6 +15,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Glob } from 'bun';
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = join(CORE, '../..');
@@ -61,7 +62,12 @@ const KNOWN_MISSING_CLASSES = [
 // FILES
 // =============================================================================
 
-const read = (path: string) => readFileSync(path, 'utf8');
+/** Every file this suite reads, so the last test can check CI runs it when they change */
+const filesRead = new Set<string>();
+const read = (path: string) => {
+	filesRead.add(path);
+	return readFileSync(path, 'utf8');
+};
 /** Repo-relative path with forward slashes, for messages and comparisons. */
 const rel = (path: string) => relative(REPO, path).split(sep).join('/');
 const walk = (dir: string): string[] =>
@@ -100,6 +106,8 @@ interface AttributeValues {
 interface CssApi {
 	attributes: Map<string, AttributeValues>;
 	classes: Set<string>;
+	/** Attributes whose value the CSS shows as text with attr(), e.g. s-tooltip */
+	freeText: Set<string>;
 	/** Attribute selectors these checks do not understand (e.g. ^=, *=, case flags) */
 	unsupported: string[];
 }
@@ -112,6 +120,7 @@ const ATTRIBUTE_SELECTOR =
 function parseCss(files: string[]): CssApi {
 	const attributes = new Map<string, AttributeValues>();
 	const classes = new Set<string>();
+	const freeText = new Set<string>();
 	const unsupported: string[] = [];
 	for (const file of files) {
 		const css = stripComments(read(file));
@@ -127,11 +136,12 @@ function parseCss(files: string[]): CssApi {
 			if (value) (match[2] ? values.tokens : values.exact).add(value);
 			attributes.set(name, values);
 		}
+		for (const match of css.matchAll(/attr\(\s*(s-[a-z0-9-]+)/g)) freeText.add(match[1] as string);
 		for (const match of css.matchAll(/\.(s-(?:[a-z0-9_-]|\\.)+)/g)) {
 			classes.add((match[1] as string).replace(/\\(.)/g, '$1'));
 		}
 	}
-	return { attributes, classes, unsupported };
+	return { attributes, classes, freeText, unsupported };
 }
 
 const srcCss = walk(SRC).filter((file) => file.endsWith('.css'));
@@ -145,6 +155,9 @@ const utilityCss = srcCss.filter((file) => !componentFiles.has(file));
 
 /** Is `value` something the CSS styles for `attribute`? */
 function valueProblem(attribute: string, value: string, values: AttributeValues): string | null {
+	if (allValues(values).size === 0) {
+		return `${attribute}="${value}" has no matching CSS (${attribute} takes no value)`;
+	}
 	if (values.exact.has(value) || (DEFAULT_VALUES[attribute] ?? []).includes(value)) return null;
 	const tokens = value.trim().split(/\s+/);
 	if (tokens.length > 1 && SINGLE_TOKEN_ATTRIBUTES.includes(attribute)) {
@@ -384,46 +397,125 @@ function classesOf(attribute: MarkupAttribute): string[] {
 	return text.split(/\s+/).filter((name) => name.startsWith('s-'));
 }
 
-const EXPRESSION_KEYWORDS = new Set(['undefined', 'null', 'true', 'false', 'props', 'Astro']);
+/**
+ * Mask quoted strings and anything inside (), [] or {} so operators can be found at the top
+ * level of an expression. The result has the same length as `code`.
+ */
+function maskNested(code: string): string {
+	let masked = '';
+	let depth = 0;
+	for (let i = 0; i < code.length; i++) {
+		const char = code[i] as string;
+		if (char === '"' || char === "'" || char === '`') {
+			const end = skipBlock(code, i);
+			masked += '_'.repeat(end - i);
+			i = end - 1;
+		} else if ('([{'.includes(char)) {
+			masked += depth++ === 0 ? char : '_';
+		} else if (')]}'.includes(char)) {
+			masked += --depth === 0 ? char : '_';
+		} else {
+			masked += depth === 0 ? char : '_';
+		}
+	}
+	return masked;
+}
+
+type Evaluation = { values: string[] } | { error: string };
+
+const IDENTIFIER = /^(?:(?:Astro\.)?props\.)?([A-Za-z_$][\w$]*)$/;
+const COMPARISON =
+	/^(?:(?:Astro\.)?props\.)?([A-Za-z_$][\w$]*)\s*(===|!==|==|!=)\s*(?:'([^']*)'|"([^"]*)")$/;
+
+/** The string literal union a prop is declared with, e.g. `variant?: 'primary' | 'accent';` */
+function propValues(name: string, source: string): Evaluation {
+	// Prop declarations end in ';'; a defaults object entry (`size: 'md',`) does not
+	const declaration = stripComments(source).match(
+		new RegExp(`(?<![\\w$.])${name}\\??:\\s*([^;,{}()=]+);`)
+	);
+	if (!declaration) return { error: `no type found for "${name}"` };
+	const union = resolveUnion(declaration[1] as string, typeAliases(source));
+	if (union.free || union.unresolved.length > 0) {
+		return { error: `"${name}" is not typed as a union of string literals` };
+	}
+	return { values: union.values };
+}
 
 /**
- * Values a bound expression can produce, read from the props it uses. Values the
- * expression compares against (`position === 'center' ? undefined : position`) are
- * treated as handled and left out. Returns an error when it can't tell.
+ * Every value a bound expression can produce. Understands literals, props (`variant`,
+ * `props.variant`), `a ?? b`, `a || b`, and ternaries on `prop === 'literal'`, narrowing the
+ * prop in each branch. Anything else is an error rather than a guess.
  */
 function expressionValues(
 	expression: string,
-	source: string
-): { values: string[] } | { error: string } {
-	const aliases = typeAliases(source);
-	const comparison = /[!=]==?\s*(?:'([^']*)'|"([^"]*)")/g;
-	const compared = new Set(
-		[...expression.matchAll(comparison)].map((match) => (match[1] ?? match[2]) as string)
-	);
-	// Literals the expression can return; the ones it only compares against are not
-	const values = quotedStrings(expression.replace(comparison, ' '));
-	const code = expression
-		.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, ' ')
-		.replace(/\b(?:Astro\.)?props\./g, '');
-	const identifiers = [...code.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)]
-		.map((match) => match[0])
-		.filter((name) => !EXPRESSION_KEYWORDS.has(name));
-	for (const identifier of new Set(identifiers)) {
-		// Prop declarations end in ';'; a defaults object entry (`size: 'md',`) does not
-		const declaration = stripComments(source).match(
-			new RegExp(`(?<![\\w$.])${identifier}\\??:\\s*([^;,{}()=]+);`)
-		);
-		if (!declaration) return { error: `no type found for "${identifier}"` };
-		const union = resolveUnion(declaration[1] as string, aliases);
-		if (union.free || union.unresolved.length > 0) {
-			return { error: `"${identifier}" is not typed as a union of string literals` };
+	source: string,
+	narrowed = new Map<string, string[]>()
+): Evaluation {
+	const code = expression.trim();
+	const masked = maskNested(code);
+	const evaluate = (part: string, scope = narrowed) => expressionValues(part, source, scope);
+	const union = (...parts: Evaluation[]): Evaluation => {
+		const failed = parts.find((part) => 'error' in part);
+		if (failed) return failed;
+		return { values: parts.flatMap((part) => ('values' in part ? part.values : [])) };
+	};
+
+	// cond ? a : b (lowest precedence, so split on it first)
+	const question = masked.search(/\?(?![?.])/);
+	if (question > 0 && masked[question - 1] !== '?') {
+		let nested = 0;
+		let colon = -1;
+		for (let i = question + 1; i < masked.length && colon < 0; i++) {
+			if (masked[i] === '?' && masked[i + 1] !== '?' && masked[i + 1] !== '.') nested++;
+			else if (masked[i] === ':' && nested-- === 0) colon = i;
 		}
-		values.push(...union.values.filter((value) => !compared.has(value)));
+		if (colon < 0) return { error: 'unbalanced ternary' };
+		const condition = code.slice(0, question).trim();
+		const [whenTrue, whenFalse] = [code.slice(question + 1, colon), code.slice(colon + 1)];
+		if (IDENTIFIER.test(condition)) return union(evaluate(whenTrue), evaluate(whenFalse));
+		const compare = condition.match(COMPARISON);
+		if (!compare) return { error: `can't follow the condition "${condition}"` };
+		const name = compare[1] as string;
+		const literal = (compare[3] ?? compare[4]) as string;
+		const all = narrowed.get(name) ?? propValues(name, source);
+		if (!Array.isArray(all) && 'error' in all) return all;
+		const values = Array.isArray(all) ? all : all.values;
+		const matching = new Map(narrowed).set(name, values.includes(literal) ? [literal] : []);
+		const others = new Map(narrowed).set(
+			name,
+			values.filter((value) => value !== literal)
+		);
+		const equal = compare[2]?.startsWith('=');
+		return union(
+			evaluate(whenTrue, equal ? matching : others),
+			evaluate(whenFalse, equal ? others : matching)
+		);
 	}
-	if (identifiers.length === 0 && values.length === 0) {
-		return { error: 'expression has no props or literals to check' };
+
+	for (const operator of ['??', '||']) {
+		const index = masked.indexOf(operator);
+		if (index >= 0) {
+			return union(evaluate(code.slice(0, index)), evaluate(code.slice(index + 2)));
+		}
 	}
-	return { values };
+
+	if (masked.startsWith('(') && masked.endsWith(')') && masked.indexOf(')') === masked.length - 1) {
+		return evaluate(code.slice(1, -1));
+	}
+	const literal = code.match(/^(?:'([^']*)'|"([^"]*)"|`([^`$]*)`)$/);
+	if (literal) {
+		const value = (literal[1] ?? literal[2] ?? literal[3]) as string;
+		return { values: value === '' ? [] : [value] };
+	}
+	// Absent, or present with no value
+	if (['undefined', 'null', 'true', 'false'].includes(code)) return { values: [] };
+	const identifier = code.match(IDENTIFIER);
+	if (identifier) {
+		const name = identifier[1] as string;
+		const known = narrowed.get(name);
+		return known ? { values: known } : propValues(name, source);
+	}
+	return { error: `can't follow the expression "${code}"` };
 }
 
 /** Problems with the s-* attributes and utility classes on one tag, checked against `scope`. */
@@ -443,7 +535,7 @@ function tagProblems(tag: Tag, scope: CssApi, source: string, context: string): 
 			problems.push(`${tag.where}: ${attribute.name} has no matching CSS${context}`);
 			continue;
 		}
-		if (allValues(values).size === 0) continue; // presence-only or free text (s-tooltip)
+		if (scope.freeText.has(attribute.name)) continue; // any text, e.g. s-tooltip="Save"
 		if (attribute.literal !== undefined && attribute.literal !== '') {
 			const problem = valueProblem(attribute.name, attribute.literal, values);
 			if (problem) problems.push(`${tag.where}: ${problem}${context}`);
@@ -609,7 +701,16 @@ describe('types', () => {
 		for (const [name, values] of api.attributes) {
 			const cssValues = allValues(values);
 			const union = types.get(name);
-			if (union === undefined || union.free) continue;
+			if (union === undefined) continue;
+			if (union.free !== api.freeText.has(name)) {
+				problems.push(
+					union.free
+						? `'${name}': typed as any string, but the CSS only styles specific values; list them`
+						: `'${name}': the CSS shows the value as text (attr()), so type it as string`
+				);
+				continue;
+			}
+			if (union.free) continue;
 			const defaults = DEFAULT_VALUES[name] ?? [];
 			for (const value of cssValues) {
 				if (!union.values.includes(value)) problems.push(`'${name}': add '${value}' to its type`);
@@ -714,4 +815,19 @@ describe('docs, READMEs, fixtures and CLI snippets', () => {
 		).map((name) => `remove '${name}' from KNOWN_MISSING_CLASSES`);
 		expect(fixed).toEqual([]);
 	});
+});
+
+test('CI runs this suite when any file it reads changes', () => {
+	// Keep last: it checks the files every test above read
+	const ci = read(join(REPO, '.github/workflows/ci.yml'));
+	const filter = ci.match(/\n(\s+)consistency:\n((?:\1\s+(?:-.*|#.*)\n)+)/);
+	const globs = [...(filter?.[2] ?? '').matchAll(/-\s*'([^']+)'/g)].map(
+		(match) => new Glob(match[1] as string)
+	);
+	expect(globs.length).toBeGreaterThan(0);
+	const uncovered = [...filesRead]
+		.map(rel)
+		.filter((path) => !globs.some((glob) => glob.match(path)))
+		.map((path) => `.github/workflows/ci.yml consistency filter: add '${path}'`);
+	expect(uncovered).toEqual([]);
 });
