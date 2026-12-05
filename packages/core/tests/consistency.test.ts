@@ -7,16 +7,18 @@
  *   package.json exports · src/index.css · registry/registry.json
  *   types/attributes.d.ts · templates/{astro,react,vue} · docs pages · READMEs
  *
- * Each failure names the file to update. Run with: bun test tests/consistency.test.ts
+ * Each failure names the file to update. Anything these checks cannot parse is
+ * reported as a failure rather than skipped. Run with: bun test tests/consistency.test.ts
  */
 
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = join(CORE, '../..');
+const SRC = join(CORE, 'src');
 const DOCS = join(REPO, 'apps/docs/src');
 
 /** Attribute values that are the CSS default, so they need no selector of their own. */
@@ -30,6 +32,15 @@ const DEFAULT_VALUES: Record<string, string[]> = {
  * s-show-on value hides the element outside its range, so "sm lg" hides it everywhere.
  */
 const SINGLE_TOKEN_ATTRIBUTES = ['s-show-on'];
+
+/**
+ * Bound attributes whose values these checks can't follow, keyed by "file attribute",
+ * with the reason. Keep this short: prefer code the checks can read.
+ */
+const UNCHECKED_BINDINGS: Record<string, string> = {
+	'apps/docs/src/components/docs/Demo.astro s-theme':
+		"theme 'split' is handled by an earlier branch, so s-theme is only light or dark",
+};
 
 /**
  * Utility classes the docs site uses that core does not define yet.
@@ -47,22 +58,37 @@ const KNOWN_MISSING_CLASSES = [
 ];
 
 // =============================================================================
-// HELPERS
+// FILES
 // =============================================================================
 
 const read = (path: string) => readFileSync(path, 'utf8');
-const rel = (path: string) => relative(REPO, path);
+/** Repo-relative path with forward slashes, for messages and comparisons. */
+const rel = (path: string) => relative(REPO, path).split(sep).join('/');
 const walk = (dir: string): string[] =>
 	readdirSync(dir).flatMap((name) => {
 		const path = join(dir, name);
 		return statSync(path).isDirectory() ? walk(path) : [path];
 	});
 const cssFilesIn = (dir: string) =>
-	readdirSync(join(CORE, 'src', dir))
+	readdirSync(join(SRC, dir))
 		.filter((file) => file.endsWith('.css'))
 		.map((file) => file.slice(0, -'.css'.length))
 		.sort();
-const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** existsSync, but case-sensitive on every platform (macOS and Windows are not). */
+function existsExact(path: string): boolean {
+	let dir = REPO;
+	for (const part of relative(REPO, path).split(sep)) {
+		if (!existsSync(dir) || !readdirSync(dir).includes(part)) return false;
+		dir = join(dir, part);
+	}
+	return true;
+}
+
+// =============================================================================
+// CSS
+// =============================================================================
 
 interface AttributeValues {
 	/** Values matched as the whole attribute: [s-flex="col"] */
@@ -74,94 +100,380 @@ interface AttributeValues {
 interface CssApi {
 	attributes: Map<string, AttributeValues>;
 	classes: Set<string>;
+	/** Attribute selectors these checks do not understand (e.g. ^=, *=, case flags) */
+	unsupported: string[];
 }
 
 const allValues = (values: AttributeValues) => new Set([...values.exact, ...values.tokens]);
 
+const ATTRIBUTE_SELECTOR =
+	/^\[(s-(?:[a-z0-9-]|\\:)+)(?:(~?)=(?:"([^"]*)"|'([^']*)'|([a-z0-9-]+)))?\]$/;
+
 function parseCss(files: string[]): CssApi {
 	const attributes = new Map<string, AttributeValues>();
 	const classes = new Set<string>();
+	const unsupported: string[] = [];
 	for (const file of files) {
 		const css = stripComments(read(file));
-		const selector = /\[(s-(?:[a-z0-9-]|\\:)+)(?:(~?)=["']?([^"'\]]+)["']?)?\]/g;
-		for (const match of css.matchAll(selector)) {
+		for (const [selector] of css.matchAll(/\[s-[^\]]*\]/g)) {
+			const match = selector.match(ATTRIBUTE_SELECTOR);
+			if (!match) {
+				unsupported.push(`${rel(file)}: ${selector}`);
+				continue;
+			}
 			const name = (match[1] as string).replace(/\\:/g, ':');
 			const values = attributes.get(name) ?? { exact: new Set(), tokens: new Set() };
-			if (match[3]) (match[2] ? values.tokens : values.exact).add(match[3]);
+			const value = match[3] ?? match[4] ?? match[5];
+			if (value) (match[2] ? values.tokens : values.exact).add(value);
 			attributes.set(name, values);
 		}
 		for (const match of css.matchAll(/\.(s-(?:[a-z0-9_-]|\\.)+)/g)) {
 			classes.add((match[1] as string).replace(/\\(.)/g, '$1'));
 		}
 	}
-	return { attributes, classes };
+	return { attributes, classes, unsupported };
 }
 
-const srcCss = walk(join(CORE, 'src')).filter((file) => file.endsWith('.css'));
+const srcCss = walk(SRC).filter((file) => file.endsWith('.css'));
 const api = parseCss(srcCss);
 const components = cssFilesIn('components');
 const utils = cssFilesIn('utils');
+// Compared by full path rather than by a '/components/' substring, so it works with
+// Windows separators too
+const componentFiles = new Set(components.map((name) => join(SRC, 'components', `${name}.css`)));
+const utilityCss = srcCss.filter((file) => !componentFiles.has(file));
 
-/** ShiftAttributes keys → allowed literal values (null = free text). */
-function parseTypes(): Map<string, string[] | null> {
-	const dts = read(join(CORE, 'types/attributes.d.ts'));
-	const aliases = new Map<string, string[]>();
-	for (const match of dts.matchAll(/export type (\w+) =([^;]+);/g)) {
-		aliases.set(
-			match[1] as string,
-			(match[2] as string).split('|').map((part) => part.trim())
-		);
+/** Is `value` something the CSS styles for `attribute`? */
+function valueProblem(attribute: string, value: string, values: AttributeValues): string | null {
+	if (values.exact.has(value) || (DEFAULT_VALUES[attribute] ?? []).includes(value)) return null;
+	const tokens = value.trim().split(/\s+/);
+	if (tokens.length > 1 && SINGLE_TOKEN_ATTRIBUTES.includes(attribute)) {
+		return `${attribute}="${value}" takes a single value`;
 	}
-	const resolve = (part: string): string[] => {
-		if (part.startsWith("'")) return part === "''" ? [] : [part.slice(1, -1)];
-		return (aliases.get(part) ?? []).flatMap(resolve);
+	if (values.tokens.size > 0 && tokens.every((token) => values.tokens.has(token))) return null;
+	if (tokens.length > 1 && values.exact.size > 0) {
+		return `${attribute}="${value}" has no matching CSS (exact-match values can't be combined)`;
+	}
+	return `${attribute}="${value}" has no matching CSS`;
+}
+
+// =============================================================================
+// REGISTRY
+// =============================================================================
+
+interface RegistryEntry {
+	files: { css: string };
+	attributes: string[];
+	registryDependencies: string[];
+}
+
+const registry = JSON.parse(read(join(CORE, 'registry/registry.json')));
+const entries: Record<string, RegistryEntry> = registry.components;
+const templates: Record<string, Record<string, string>> = registry.templates;
+
+/** A component's registryDependencies, followed transitively (as the CLI installs them). */
+function dependencyClosure(name: string): string[] {
+	const found = new Set<string>();
+	const visit = (current: string) => {
+		for (const dep of entries[current]?.registryDependencies ?? []) {
+			if (dep !== name && !found.has(dep) && entries[dep]) {
+				found.add(dep);
+				visit(dep);
+			}
+		}
 	};
-	const result = new Map<string, string[] | null>();
-	for (const match of dts.matchAll(/'(s-[a-z0-9:-]+)'\?: ([^;]+);/g)) {
-		const parts = (match[2] as string).split('|').map((part) => part.trim());
-		result.set(match[1] as string, parts.includes('string') ? null : parts.flatMap(resolve));
+	visit(name);
+	return [...found];
+}
+
+/** CSS that can style an element of this component: its own, its dependencies', utilities. */
+function componentScope(name: string): CssApi {
+	const own = [name, ...dependencyClosure(name)]
+		.map((item) => entries[item])
+		.filter((entry) => entry !== undefined)
+		.map((entry) => join(SRC, entry.files.css));
+	return parseCss([...own, ...utilityCss]);
+}
+
+// =============================================================================
+// TYPES
+// =============================================================================
+
+interface TypeUnion {
+	/** String literals the type allows */
+	values: string[];
+	/** Accepts any string */
+	free: boolean;
+	/** Type names that could not be resolved to literals */
+	unresolved: string[];
+}
+
+/** Resolve a `|`-separated type to its string literals, following `type X = …` aliases. */
+function resolveUnion(type: string, aliases: Map<string, string>, seen = new Set<string>()) {
+	const union: TypeUnion = { values: [], free: false, unresolved: [] };
+	for (const raw of type.split('|')) {
+		const part = raw.trim();
+		if (part === '') continue;
+		const literal = part.match(/^'([^']*)'$|^"([^"]*)"$/);
+		if (literal) {
+			const value = literal[1] ?? literal[2] ?? '';
+			if (value !== '') union.values.push(value);
+		} else if (part === 'string') {
+			union.free = true;
+		} else if (['boolean', 'true', 'false', 'undefined', 'null'].includes(part)) {
+			// Presence-only or absent: no attribute value to check
+		} else if (part.startsWith('`')) {
+			// Template literal lists such as `${ShiftBreakpoint} ${ShiftBreakpoint}`: their
+			// parts are checked through the alias they repeat
+		} else if (aliases.has(part) && !seen.has(part)) {
+			seen.add(part);
+			const inner = resolveUnion(aliases.get(part) as string, aliases, seen);
+			union.values.push(...inner.values);
+			union.free ||= inner.free;
+			union.unresolved.push(...inner.unresolved);
+		} else if (!seen.has(part)) {
+			union.unresolved.push(part);
+		}
+	}
+	return union;
+}
+
+const typeAliases = (code: string) =>
+	new Map(
+		[...stripComments(code).matchAll(/(?:export\s+)?type\s+(\w+)\s*=([^;]+);/g)].map(
+			(match) => [match[1] as string, match[2] as string] as const
+		)
+	);
+
+const attributesDts = read(join(CORE, 'types/attributes.d.ts'));
+
+/** ShiftAttributes keys and the union each one allows. */
+function parseTypes(): Map<string, TypeUnion> {
+	const aliases = typeAliases(attributesDts);
+	const body = stripComments(attributesDts).match(
+		/export\s+interface\s+ShiftAttributes\s*\{([\s\S]*?)\n\}/
+	);
+	const result = new Map<string, TypeUnion>();
+	for (const match of (body?.[1] ?? '').matchAll(/['"](s-[a-z0-9:-]+)['"]\?:\s*([^;]+);/g)) {
+		result.set(match[1] as string, resolveUnion(match[2] as string, aliases));
 	}
 	return result;
 }
 
-interface Usage {
-	kind: 'attribute' | 'value' | 'class';
-	/** Class or attribute name */
+// =============================================================================
+// MARKUP
+// =============================================================================
+
+interface MarkupAttribute {
 	name: string;
-	/** Literal attribute value, for kind 'value' */
-	value?: string;
+	/** Literal value: s-btn="primary" */
+	literal?: string;
+	/** Bound expression: s-btn={variant}, :s-btn="variant" */
+	expression?: string;
+}
+
+interface Tag {
+	attributes: MarkupAttribute[];
+	/** Repo-relative file path */
+	file: string;
 	where: string;
 }
 
-/** Find s-* attributes, literal values and classes written in HTML-like markup. */
-function findUsages(file: string): Usage[] {
-	const source = read(file);
-	const usages: Usage[] = [];
-	for (const tag of source.matchAll(/<[a-zA-Z][\w.-]*\s[^<>]*?>/g)) {
-		const where = `${rel(file)}:${source.slice(0, tag.index).split('\n').length}`;
-		const attrs = /\s(:?[\w:.@-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|(\{[^}]*\})|[^\s>]+))?/g;
-		for (const match of (tag[0] as string).matchAll(attrs)) {
-			const raw = match[1] as string;
-			const literal = match[2] ?? match[3];
-			if ((raw === 'class' || raw === 'className') && literal) {
-				for (const name of literal.split(/\s+/)) {
-					if (name.startsWith('s-')) usages.push({ kind: 'class', name, where });
-				}
+/** Index just past the string or {…} block that starts at `start`. */
+function skipBlock(source: string, start: number): number {
+	const open = source[start] as string;
+	if (open === '{') {
+		let depth = 0;
+		for (let i = start; i < source.length; i++) {
+			const char = source[i] as string;
+			if (char === '"' || char === "'" || char === '`') {
+				i = skipBlock(source, i) - 1;
+			} else if (char === '{') {
+				depth++;
+			} else if (char === '}' && --depth === 0) {
+				return i + 1;
+			}
+		}
+		return source.length;
+	}
+	for (let i = start + 1; i < source.length; i++) {
+		if (source[i] === '\\') i++;
+		else if (source[i] === open) return i + 1;
+	}
+	return source.length;
+}
+
+/**
+ * Find HTML/JSX/Vue/Astro tags. Unlike a `<[^>]*>` regex, this skips over quoted
+ * values and {…} expressions, so `onclick={() => go()}` does not end the tag early.
+ */
+function findTags(source: string, file: string): Tag[] {
+	const tags: Tag[] = [];
+	const tagStart = /<([A-Za-z][\w.:-]*)(?=[\s/>])/g;
+	for (const start of source.matchAll(tagStart)) {
+		const attributes: MarkupAttribute[] = [];
+		let i = (start.index as number) + start[0].length;
+		let closed = false;
+		while (i < source.length && i - (start.index as number) < 5000) {
+			const char = source[i] as string;
+			if (char === '>') {
+				closed = true;
+				break;
+			}
+			if (/\s|\//.test(char)) {
+				i++;
 				continue;
 			}
-			const bound = raw.startsWith(':') || match[4] !== undefined;
-			const name = raw.replace(/^:/, '');
-			if (!name.startsWith('s-')) continue;
-			usages.push({ kind: 'attribute', name, where });
-			if (!bound && literal) usages.push({ kind: 'value', name, value: literal.trim(), where });
+			if (char === '{') {
+				i = skipBlock(source, i); // {...rest}
+				continue;
+			}
+			const name = source.slice(i).match(/^[^\s=>/"'{}]+/)?.[0];
+			if (!name) {
+				i++;
+				continue;
+			}
+			i += name.length;
+			const equals = source.slice(i).match(/^\s*=\s*/);
+			if (!equals) {
+				attributes.push({ name });
+				continue;
+			}
+			i += equals[0].length;
+			const valueStart = source[i] as string;
+			let value: string;
+			let braced = false;
+			if (valueStart === '"' || valueStart === "'") {
+				const end = skipBlock(source, i);
+				value = source.slice(i + 1, end - 1);
+				i = end;
+			} else if (valueStart === '{') {
+				const end = skipBlock(source, i);
+				value = source.slice(i + 1, end - 1);
+				braced = true;
+				i = end;
+			} else {
+				value = source.slice(i).match(/^[^\s>]+/)?.[0] ?? '';
+				i += value.length;
+			}
+			const bound = braced || name.startsWith(':') || name.startsWith('v-bind:');
+			const cleanName = name.replace(/^(v-bind)?:/, '');
+			attributes.push(
+				bound ? { name: cleanName, expression: value } : { name: cleanName, literal: value }
+			);
+		}
+		if (!closed) continue; // not a tag (e.g. a generic or a comparison)
+		const line = source.slice(0, start.index).split('\n').length;
+		tags.push({ attributes, file: rel(file), where: `${rel(file)}:${line}` });
+	}
+	return tags;
+}
+
+const CLASS_ATTRIBUTES = new Set(['class', 'className', 'class:list']);
+const quotedStrings = (code: string) =>
+	[...code.matchAll(/'([^']*)'|"([^"]*)"|`([^`$]*)`/g)].map(
+		(match) => (match[1] ?? match[2] ?? match[3]) as string
+	);
+
+/** s-* utility classes in class="…", className="…", class={…}, :class="…", class:list={…} */
+function classesOf(attribute: MarkupAttribute): string[] {
+	if (!CLASS_ATTRIBUTES.has(attribute.name)) return [];
+	const text =
+		attribute.literal ??
+		(attribute.expression ? quotedStrings(attribute.expression).join(' ') : '');
+	return text.split(/\s+/).filter((name) => name.startsWith('s-'));
+}
+
+const EXPRESSION_KEYWORDS = new Set(['undefined', 'null', 'true', 'false', 'props', 'Astro']);
+
+/**
+ * Values a bound expression can produce, read from the props it uses. Values the
+ * expression compares against (`position === 'center' ? undefined : position`) are
+ * treated as handled and left out. Returns an error when it can't tell.
+ */
+function expressionValues(
+	expression: string,
+	source: string
+): { values: string[] } | { error: string } {
+	const aliases = typeAliases(source);
+	const comparison = /[!=]==?\s*(?:'([^']*)'|"([^"]*)")/g;
+	const compared = new Set(
+		[...expression.matchAll(comparison)].map((match) => (match[1] ?? match[2]) as string)
+	);
+	// Literals the expression can return; the ones it only compares against are not
+	const values = quotedStrings(expression.replace(comparison, ' '));
+	const code = expression
+		.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, ' ')
+		.replace(/\b(?:Astro\.)?props\./g, '');
+	const identifiers = [...code.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)]
+		.map((match) => match[0])
+		.filter((name) => !EXPRESSION_KEYWORDS.has(name));
+	for (const identifier of new Set(identifiers)) {
+		// Prop declarations end in ';'; a defaults object entry (`size: 'md',`) does not
+		const declaration = stripComments(source).match(
+			new RegExp(`(?<![\\w$.])${identifier}\\??:\\s*([^;,{}()=]+);`)
+		);
+		if (!declaration) return { error: `no type found for "${identifier}"` };
+		const union = resolveUnion(declaration[1] as string, aliases);
+		if (union.free || union.unresolved.length > 0) {
+			return { error: `"${identifier}" is not typed as a union of string literals` };
+		}
+		values.push(...union.values.filter((value) => !compared.has(value)));
+	}
+	if (identifiers.length === 0 && values.length === 0) {
+		return { error: 'expression has no props or literals to check' };
+	}
+	return { values };
+}
+
+/** Problems with the s-* attributes and utility classes on one tag, checked against `scope`. */
+function tagProblems(tag: Tag, scope: CssApi, source: string, context: string): string[] {
+	const problems: string[] = [];
+	for (const attribute of tag.attributes) {
+		for (const name of classesOf(attribute)) {
+			if (!scope.classes.has(name) && !KNOWN_MISSING_CLASSES.includes(name)) {
+				problems.push(`${tag.where}: class ${name} is not defined in src/`);
+			}
+		}
+		if (!attribute.name.startsWith('s-')) continue;
+		// A name built at runtime, e.g. `<element s-${component}>` in a CLI template string
+		if (attribute.name.includes('$')) continue;
+		const values = scope.attributes.get(attribute.name);
+		if (!values) {
+			problems.push(`${tag.where}: ${attribute.name} has no matching CSS${context}`);
+			continue;
+		}
+		if (allValues(values).size === 0) continue; // presence-only or free text (s-tooltip)
+		if (attribute.literal !== undefined && attribute.literal !== '') {
+			const problem = valueProblem(attribute.name, attribute.literal, values);
+			if (problem) problems.push(`${tag.where}: ${problem}${context}`);
+		}
+		if (attribute.expression !== undefined) {
+			if (UNCHECKED_BINDINGS[`${tag.file} ${attribute.name}`]) continue;
+			const result = expressionValues(attribute.expression, source);
+			if ('error' in result) {
+				problems.push(
+					`${tag.where}: can't check ${attribute.name}={${attribute.expression.trim()}}: ${result.error}`
+				);
+				continue;
+			}
+			for (const value of result.values) {
+				const problem = valueProblem(attribute.name, value, values);
+				if (problem) problems.push(`${tag.where}: can be set to ${problem}${context}`);
+			}
 		}
 	}
-	return usages;
+	return problems;
 }
 
 // =============================================================================
 // TESTS
 // =============================================================================
+
+test('the CSS uses only attribute selectors these checks understand', () => {
+	// Anything else (^=, *=, |=, case flags) would be silently missed by every check below
+	expect(api.unsupported).toEqual([]);
+});
 
 describe('package.json exports', () => {
 	const pkg = JSON.parse(read(join(CORE, 'package.json')));
@@ -180,7 +492,7 @@ describe('package.json exports', () => {
 	test('no export points at a missing source file', () => {
 		const stale = Object.keys(exports)
 			.filter((key) => /^\.\/(components|utils)\//.test(key))
-			.filter((key) => !existsSync(join(CORE, 'src', `${key.slice(2)}.css`)))
+			.filter((key) => !existsExact(join(SRC, `${key.slice(2)}.css`)))
 			.map((key) => `package.json exports: remove "${key}" (no src/${key.slice(2)}.css)`);
 		expect(stale).toEqual([]);
 	});
@@ -188,10 +500,10 @@ describe('package.json exports', () => {
 
 test('src/index.css imports every component and util into the right layer', () => {
 	// Comments stripped so a commented-out @import does not count
-	const index = stripComments(read(join(CORE, 'src/index.css')));
+	const index = stripComments(read(join(SRC, 'index.css')));
 	const imports = new Set(
-		[...index.matchAll(/@import\s+"([^"]+)"\s+layer\(([\w.]+)\)/g)].map(
-			(match) => `${match[1]} ${match[2]}`
+		[...index.matchAll(/@import\s+(?:"([^"]+)"|'([^']+)')\s+layer\(([\w.]+)\)/g)].map(
+			(match) => `${match[1] ?? match[2]} ${match[3]}`
 		)
 	);
 	const missing = [
@@ -207,23 +519,16 @@ test('src/index.css imports every component and util into the right layer', () =
 });
 
 describe('registry/registry.json', () => {
-	const registry = JSON.parse(read(join(CORE, 'registry/registry.json')));
-	const entries: Record<
-		string,
-		{ files: { css: string }; attributes: string[]; registryDependencies: string[] }
-	> = registry.components;
-	const templates: Record<string, Record<string, string>> = registry.templates;
-
 	test('has an entry for each component, and only those', () => {
 		expect(Object.keys(entries).sort()).toEqual(components);
 		expect(Object.keys(templates).sort()).toEqual(components);
 	});
 
-	test('file and template paths exist', () => {
+	test('file and template paths exist (case-sensitive)', () => {
 		const missing = [
-			...Object.values(entries).map((entry) => join('src', entry.files.css)),
+			...Object.values(entries).map((entry) => `src/${entry.files.css}`),
 			...Object.values(templates).flatMap((set) => Object.values(set)),
-		].filter((path) => !existsSync(join(CORE, path)));
+		].filter((path) => !existsExact(join(CORE, path)));
 		expect(missing).toEqual([]);
 	});
 
@@ -236,14 +541,29 @@ describe('registry/registry.json', () => {
 		expect(missing).toEqual([]);
 	});
 
+	test('every file in templates/ is listed in the registry', () => {
+		const listed = new Set(Object.values(templates).flatMap((set) => Object.values(set)));
+		const unlisted = walk(join(CORE, 'templates'))
+			.map((file) => relative(CORE, file).split(sep).join('/'))
+			.filter((path) => !listed.has(path))
+			.map((path) => `${path} is not in registry templates (the CLI can't install it)`);
+		expect(unlisted).toEqual([]);
+	});
+
+	test('registryDependencies name registry components', () => {
+		const unknown = Object.entries(entries).flatMap(([name, entry]) =>
+			entry.registryDependencies
+				.filter((dep) => !entries[dep])
+				.map((dep) => `registry ${name}: registryDependencies "${dep}" is not a component`)
+		);
+		expect(unknown).toEqual([]);
+	});
+
 	test('listed attributes match the ones each component CSS uses', () => {
 		const problems: string[] = [];
-		const cssOf = (entry: { files: { css: string } }) =>
-			parseCss([join(CORE, 'src', entry.files.css)]).attributes;
+		const cssOf = (entry: RegistryEntry) => parseCss([join(SRC, entry.files.css)]).attributes;
 		for (const [name, entry] of Object.entries(entries)) {
-			const deps = entry.registryDependencies.flatMap((dep) =>
-				entries[dep] ? [entries[dep]] : []
-			);
+			const deps = dependencyClosure(name).map((dep) => entries[dep] as RegistryEntry);
 			const own = cssOf(entry);
 			const usable = new Set([...own.keys(), ...deps.flatMap((dep) => [...cssOf(dep).keys()])]);
 			const listed = new Set([...entry.attributes, ...deps.flatMap((dep) => dep.attributes)]);
@@ -264,7 +584,7 @@ describe('registry/registry.json', () => {
 	});
 });
 
-describe('types/attributes.d.ts', () => {
+describe('types', () => {
 	const types = parseTypes();
 
 	test('ShiftAttributes has a key for every attribute in the CSS, and only those', () => {
@@ -277,17 +597,24 @@ describe('types/attributes.d.ts', () => {
 		expect([...missing, ...stale]).toEqual([]);
 	});
 
+	test('every ShiftAttributes type resolves to string literals', () => {
+		const unresolved = [...types].flatMap(([name, union]) =>
+			union.unresolved.map((part) => `ShiftAttributes '${name}': can't resolve type "${part}"`)
+		);
+		expect(unresolved).toEqual([]);
+	});
+
 	test('value unions match the values the CSS styles', () => {
 		const problems: string[] = [];
 		for (const [name, values] of api.attributes) {
 			const cssValues = allValues(values);
-			const typed = types.get(name);
-			if (typed === undefined || typed === null) continue;
+			const union = types.get(name);
+			if (union === undefined || union.free) continue;
 			const defaults = DEFAULT_VALUES[name] ?? [];
 			for (const value of cssValues) {
-				if (!typed.includes(value)) problems.push(`'${name}': add '${value}' to its type`);
+				if (!union.values.includes(value)) problems.push(`'${name}': add '${value}' to its type`);
 			}
-			for (const value of typed) {
+			for (const value of union.values) {
 				if (!cssValues.has(value) && !defaults.includes(value)) {
 					problems.push(`'${name}': '${value}' has no CSS; remove it from the type`);
 				}
@@ -295,122 +622,96 @@ describe('types/attributes.d.ts', () => {
 		}
 		expect(problems).toEqual([]);
 	});
+
+	test('types/index.d.ts re-exports every type in attributes.d.ts', () => {
+		const declared = [...attributesDts.matchAll(/export\s+(?:type|interface)\s+(\w+)/g)].map(
+			(match) => match[1] as string
+		);
+		const index = stripComments(read(join(CORE, 'types/index.d.ts')));
+		const reexported = new Set(index.match(/\b\w+\b/g) ?? []);
+		const missing = declared
+			.filter((name) => !reexported.has(name))
+			.map((name) => `types/index.d.ts: add ${name} to the export list`);
+		expect(missing).toEqual([]);
+	});
 });
 
-test('template props bound to s-* attributes only offer values their component styles', () => {
-	// Catches e.g. a Vue/Astro `variant?: 'info'` bound with :s-badge="variant". Values are
-	// checked against the template's own component CSS, its registryDependencies and the
-	// utility CSS (which applies to any element), so a size only button.css defines does not
-	// pass for a modal. React templates are also typechecked; Vue and Astro templates are not.
-	const registry = JSON.parse(read(join(CORE, 'registry/registry.json')));
-	const entries: Record<string, { files: { css: string }; registryDependencies: string[] }> =
-		registry.components;
-	const templates: Record<string, Record<string, string>> = registry.templates;
-	const utilityCss = srcCss.filter((file) => !file.includes('/components/'));
-	const binding = /(?::(s-[a-z-]+)="([A-Za-z_$][\w$]*)"|\s(s-[a-z-]+)=\{([A-Za-z_$][\w$]*)\})/g;
+test('templates only use attributes, values and classes their component styles', () => {
+	// Literal and bound values are checked against the template's own component CSS, its
+	// registryDependencies and the utility CSS. A size only button.css defines does not pass
+	// for a modal. React templates are also typechecked; Vue and Astro templates are not.
 	const problems: string[] = [];
-
 	for (const [component, set] of Object.entries(templates)) {
 		const entry = entries[component];
 		if (!entry) continue; // reported by the registry tests
-		const componentCss = [entry, ...entry.registryDependencies.map((dep) => entries[dep])]
-			.filter((item) => item !== undefined)
-			.map((item) => join(CORE, 'src', item.files.css));
-		const scope = parseCss([...componentCss, ...utilityCss]).attributes;
-
+		const scope = componentScope(component);
 		for (const path of Object.values(set)) {
 			const file = join(CORE, path);
 			if (!existsSync(file)) continue; // reported by the registry tests
 			const source = read(file);
-			for (const match of source.matchAll(binding)) {
-				const attribute = (match[1] ?? match[3]) as string;
-				const prop = (match[2] ?? match[4]) as string;
-				const values = scope.get(attribute);
-				if (!values) {
-					problems.push(
-						`${path}: ${attribute} has no effect; ${entry.files.css} does not style it`
-					);
-					continue;
-				}
-				if (allValues(values).size === 0) continue; // presence-only or free text
-				const declaration = source.match(new RegExp(`\\b${prop}\\??:\\s*([^;]+);`));
-				if (!declaration) {
-					problems.push(`${path}: no type found for prop "${prop}" bound to ${attribute}`);
-					continue;
-				}
-				const offered = [...(declaration[1] as string).matchAll(/'([^']*)'/g)].map(
-					(literal) => literal[1] as string
-				);
-				const allowed = new Set([...allValues(values), ...(DEFAULT_VALUES[attribute] ?? [])]);
-				for (const value of offered.filter((value) => !allowed.has(value))) {
-					problems.push(
-						`${path}: prop "${prop}" offers '${value}', but ${entry.files.css} has no ${attribute}="${value}"`
-					);
-				}
+			for (const tag of findTags(source, file)) {
+				problems.push(...tagProblems(tag, scope, source, ` in ${entry.files.css}`));
 			}
 		}
 	}
 	expect(problems).toEqual([]);
 });
 
-describe('docs', () => {
-	test('every component has a docs page', () => {
-		const missing = components
-			.filter((name) => !existsSync(join(DOCS, 'content/docs/components', `${name}.mdx`)))
-			.map((name) => `apps/docs/src/content/docs/components/${name}.mdx`);
-		expect(missing).toEqual([]);
-	});
+test('every component has a docs page', () => {
+	const missing = components
+		.filter((name) => !existsExact(join(DOCS, 'content/docs/components', `${name}.mdx`)))
+		.map((name) => `apps/docs/src/content/docs/components/${name}.mdx`);
+	expect(missing).toEqual([]);
 });
 
-describe('attributes and classes used in templates, docs and READMEs exist', () => {
+describe('docs, READMEs, fixtures and CLI snippets', () => {
 	const files = [
-		...walk(join(CORE, 'templates')),
 		...walk(join(CORE, 'tests/e2e/fixtures')),
 		...walk(DOCS).filter((file) => /\.(mdx|astro)$/.test(file)),
+		...walk(join(REPO, 'packages/cli/src')).filter((file) => file.endsWith('.ts')),
 		join(REPO, 'README.md'),
+		join(REPO, 'AGENTS.md'),
+		join(REPO, 'CONTRIBUTING.md'),
 		join(CORE, 'README.md'),
 	];
-	const usages = files.flatMap(findUsages);
+	const tagsByFile = files.map((file) => {
+		const source = read(file);
+		return { source, tags: findTags(source, file) };
+	});
 
-	const unknown = (usage: Usage): boolean => {
-		if (usage.kind === 'class') return !api.classes.has(usage.name);
-		if (usage.kind === 'attribute') return !api.attributes.has(usage.name);
-		const values = api.attributes.get(usage.name);
-		const value = usage.value ?? '';
-		// Presence-only and free-text attributes (e.g. s-tooltip) accept any value
-		if (!values || allValues(values).size === 0) return false;
-		if (values.exact.has(value) || (DEFAULT_VALUES[usage.name] ?? []).includes(value)) return false;
-		// Space-separated lists only work when every token has a ~= selector
-		const tokens = value.split(/\s+/);
-		if (tokens.length > 1 && SINGLE_TOKEN_ATTRIBUTES.includes(usage.name)) return true;
-		return !(values.tokens.size > 0 && tokens.every((token) => values.tokens.has(token)));
-	};
-
-	test('no unknown attributes or values', () => {
-		const problems = usages
-			.filter((usage) => usage.kind !== 'class' && unknown(usage))
-			.map((usage) => {
-				const what = usage.kind === 'value' ? `${usage.name}="${usage.value}"` : usage.name;
-				return `${usage.where}: ${what} has no matching CSS`;
-			});
+	test('only use attributes, values and classes the CSS defines', () => {
+		// Checked against the whole package: an element in the docs can combine any components
+		const problems = tagsByFile.flatMap(({ source, tags }) =>
+			tags.flatMap((tag) => tagProblems(tag, api, source, ''))
+		);
 		expect(problems).toEqual([]);
 	});
 
-	test('no unknown utility classes', () => {
-		const problems = usages
-			.filter((usage) => usage.kind === 'class' && unknown(usage))
-			.filter((usage) => !KNOWN_MISSING_CLASSES.includes(usage.name))
-			.map((usage) => `${usage.where}: class ${usage.name} is not defined in src/`);
-		expect(problems).toEqual([]);
+	test('UNCHECKED_BINDINGS entries are still used', () => {
+		const used = new Set(
+			tagsByFile.flatMap(({ tags }) =>
+				tags.flatMap((tag) =>
+					tag.attributes
+						.filter((attribute) => attribute.expression !== undefined)
+						.map((attribute) => `${tag.file} ${attribute.name}`)
+				)
+			)
+		);
+		const stale = Object.keys(UNCHECKED_BINDINGS)
+			.filter((key) => !used.has(key))
+			.map((key) => `remove '${key}' from UNCHECKED_BINDINGS`);
+		expect(stale).toEqual([]);
 	});
 
 	test('KNOWN_MISSING_CLASSES has no fixed entries', () => {
-		const stillMissing = new Set(
-			usages.filter((usage) => usage.kind === 'class' && unknown(usage)).map((usage) => usage.name)
+		const used = new Set(
+			tagsByFile.flatMap(({ tags }) =>
+				tags.flatMap((tag) => tag.attributes.flatMap((attribute) => classesOf(attribute)))
+			)
 		);
-		const fixed = KNOWN_MISSING_CLASSES.filter((name) => !stillMissing.has(name)).map(
-			(name) => `remove '${name}' from KNOWN_MISSING_CLASSES`
-		);
+		const fixed = KNOWN_MISSING_CLASSES.filter(
+			(name) => api.classes.has(name) || !used.has(name)
+		).map((name) => `remove '${name}' from KNOWN_MISSING_CLASSES`);
 		expect(fixed).toEqual([]);
 	});
 });

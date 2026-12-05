@@ -193,9 +193,11 @@ function watchMode(): void {
 	// Initial build
 	rebuild();
 
-	// Watch src directory
+	// Watch src directory. Every build regenerates src/tokens/tokens.css, so reacting to it
+	// would rebuild forever; token changes are picked up from tokens/*.json below.
+	const generatedTokens = join('tokens', 'tokens.css');
 	watch(SRC_DIR, { recursive: true }, (_event, filename) => {
-		if (filename?.endsWith('.css')) {
+		if (filename?.endsWith('.css') && filename !== generatedTokens) {
 			console.log(`\n🔄 ${filename} changed, rebuilding...`);
 			rebuild();
 		}

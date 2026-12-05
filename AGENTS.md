@@ -84,10 +84,16 @@ attribute, and templates/docs that list variants. Removing one means the same in
   element at every width. The consistency test enforces this.
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
   omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
-- **Types are easy to break silently**: `skipLibCheck` hides errors in `.d.ts` files.
-  `tests/types.probe.tsx` (run by `bun run typecheck`) checks the React augmentation actually
-  applies. Keep `interface HTMLAttributes<T>` named `T`, and keep `.js` extensions on relative
-  imports in `types/`.
+- **Types are easy to break silently**: an augmentation that doesn't merge, or a typo in a
+  `.d.ts`, raises no error by default. `bun run typecheck` compiles `types/` with
+  `tsconfig.types.json` (`skipLibCheck: false`) and the probes `tests/types.probe.tsx` (React)
+  and `tests/types.vue.probe.ts` (Vue), which fail if the augmentations stop applying. Keep
+  `interface HTMLAttributes<T>` named `T`, augment `'vue'` (not `'@vue/runtime-dom'`, which
+  pnpm and Bun installs can't resolve), and keep `.js` extensions on relative imports.
+- **Template bindings are checked too**: `s-badge={variant}` is checked against the prop's type
+  (string literal unions, local aliases, `props.` prefixes, ternaries). If the check can't read a
+  binding it fails; rewrite it so it can, or as a last resort list it in `UNCHECKED_BINDINGS`
+  with the reason.
 - **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES` in the
   consistency test. Do not add to it to make a test pass; fix the CSS or the docs.
 

@@ -31,7 +31,7 @@ jobs:
               - 'packages/cli/**'
             code:
               - 'packages/**'
-              - 'bun.lockb'
+              - 'bun.lock'
               - 'package.json'
               - 'tsconfig.json'
               - 'biome.json'

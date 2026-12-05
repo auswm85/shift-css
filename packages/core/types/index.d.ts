@@ -12,6 +12,7 @@ export type {
 	// Complete map
 	ShiftAttributes,
 	ShiftBadgeVariant,
+	ShiftBooleanAttr,
 	// Visibility
 	ShiftBreakpoint,
 	ShiftBreakpointList,
