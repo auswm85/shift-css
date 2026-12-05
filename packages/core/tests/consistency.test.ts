@@ -21,6 +21,7 @@ const DOCS = join(REPO, 'apps/docs/src');
 
 /** Attribute values that are the CSS default, so they need no selector of their own. */
 const DEFAULT_VALUES: Record<string, string[]> = {
+	's-badge': ['default'],
 	's-tooltip-pos': ['top'],
 };
 
@@ -142,7 +143,7 @@ function findUsages(file: string): Usage[] {
 		for (const match of (tag[0] as string).matchAll(attrs)) {
 			const raw = match[1] as string;
 			const literal = match[2] ?? match[3];
-			if (raw === 'class' && literal) {
+			if ((raw === 'class' || raw === 'className') && literal) {
 				for (const name of literal.split(/\s+/)) {
 					if (name.startsWith('s-')) usages.push({ kind: 'class', name, where });
 				}
@@ -185,14 +186,23 @@ describe('package.json exports', () => {
 	});
 });
 
-test('src/index.css imports every component and util', () => {
-	const index = read(join(CORE, 'src/index.css'));
+test('src/index.css imports every component and util into the right layer', () => {
+	// Comments stripped so a commented-out @import does not count
+	const index = stripComments(read(join(CORE, 'src/index.css')));
+	const imports = new Set(
+		[...index.matchAll(/@import\s+"([^"]+)"\s+layer\(([\w.]+)\)/g)].map(
+			(match) => `${match[1]} ${match[2]}`
+		)
+	);
 	const missing = [
-		...components.map((name) => `./components/${name}.css`),
-		...utils.map((name) => `./utils/${name}.css`),
+		...components.map((name) => `./components/${name}.css shift.core`),
+		...utils.map((name) => `./utils/${name}.css shift.utils`),
 	]
-		.filter((path) => !index.includes(`"${path}"`))
-		.map((path) => `src/index.css: add @import "${path}" with the right layer`);
+		.filter((entry) => !imports.has(entry))
+		.map((entry) => {
+			const [path, layer] = entry.split(' ');
+			return `src/index.css: add @import "${path}" layer(${layer});`;
+		});
 	expect(missing).toEqual([]);
 });
 
@@ -285,6 +295,37 @@ describe('types/attributes.d.ts', () => {
 		}
 		expect(problems).toEqual([]);
 	});
+});
+
+test('template props bound to s-* attributes only offer values the CSS styles', () => {
+	// Catches e.g. a Vue/Astro `variant?: 'info'` bound with :s-badge="variant". React templates
+	// are also typechecked, but Vue and Astro templates are not.
+	const problems: string[] = [];
+	const binding = /(?::(s-[a-z-]+)="([A-Za-z_$][\w$]*)"|\s(s-[a-z-]+)=\{([A-Za-z_$][\w$]*)\})/g;
+	for (const file of walk(join(CORE, 'templates'))) {
+		const source = read(file);
+		for (const match of source.matchAll(binding)) {
+			const attribute = (match[1] ?? match[3]) as string;
+			const prop = (match[2] ?? match[4]) as string;
+			const values = api.attributes.get(attribute);
+			if (!values || allValues(values).size === 0) continue;
+			const declaration = source.match(new RegExp(`\\b${prop}\\??:\\s*([^;]+);`));
+			if (!declaration) {
+				problems.push(`${rel(file)}: no type found for prop "${prop}" bound to ${attribute}`);
+				continue;
+			}
+			const offered = [...(declaration[1] as string).matchAll(/'([^']*)'/g)].map(
+				(literal) => literal[1] as string
+			);
+			const allowed = new Set([...allValues(values), ...(DEFAULT_VALUES[attribute] ?? [])]);
+			for (const value of offered.filter((value) => !allowed.has(value))) {
+				problems.push(
+					`${rel(file)}: prop "${prop}" offers '${value}', but ${attribute}="${value}" has no CSS`
+				);
+			}
+		}
+	}
+	expect(problems).toEqual([]);
 });
 
 describe('docs', () => {
