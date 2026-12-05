@@ -12,10 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.filter.outputs.core }}
-      cli: ${{ steps.filter.outputs.cli }}
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
-      readme: ${{ steps.filter.outputs.readme }}
+      consistency: ${{ steps.filter.outputs.consistency }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -27,8 +26,6 @@ jobs:
           filters: |
             core:
               - 'packages/core/**'
-            cli:
-              - 'packages/cli/**'
             code:
               - 'packages/**'
               - 'bun.lock'
@@ -37,8 +34,15 @@ jobs:
               - 'biome.json'
             docs:
               - 'apps/docs/**'
-            readme:
+            consistency:
+              # Every file packages/core/tests read; the consistency test checks this list
+              - 'packages/core/**'
+              - 'packages/cli/src/**'
+              - 'apps/docs/src/**'
               - 'README.md'
+              - 'AGENTS.md'
+              - 'CONTRIBUTING.md'
+              - '.github/workflows/ci.yml'
 
   lint:
     name: Lint
@@ -109,18 +113,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck core
-        if: needs.changes.outputs.core == 'true'
-        run: cd packages/core && bunx tsc --noEmit
-
-      - name: Typecheck CLI
-        if: needs.changes.outputs.cli == 'true'
-        run: cd packages/cli && bunx tsc --noEmit
+      # Same script as `bun run check`: core (incl. types/ with skipLibCheck off and the React
+      # and Vue probes) and CLI. Runs on any code change, since a dependency bump in bun.lock
+      # can break the type augmentations.
+      - name: Typecheck
+        run: bun run typecheck
 
   test:
     name: Unit Tests
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.readme == 'true'
+    if: needs.changes.outputs.consistency == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
