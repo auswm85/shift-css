@@ -1,0 +1,107 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repo. Human contributor docs live in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Shift CSS is a zero-runtime, OKLCH-native CSS framework. Components are styled through `s-*`
+HTML attributes (`<button s-btn="primary">`), utilities through `.s-*` classes, everything sits in
+CSS cascade layers, and theming uses native `light-dark()`. There is no JavaScript runtime.
+
+## Before you finish
+
+```bash
+bun run check   # lint, typecheck, build, unit + consistency tests, 15KB bundle budget
+```
+
+Run it before calling a change done. It takes a few seconds. Browser tests are separate (see Testing).
+
+## Layout
+
+| Path | What it is |
+| :--- | :--- |
+| `packages/core/src/` | **Source of truth.** CSS for `base/`, `components/`, `utils/`, wired together in `index.css` |
+| `packages/core/tokens/*.json` | Design tokens → generated into `src/tokens/tokens.css` |
+| `packages/core/scripts/` | `build.ts` (Lightning CSS bundling), `generate-colors.ts` (tokens), `check-size.ts` |
+| `packages/core/types/` | Published TS types for `s-*` attributes (`attributes.d.ts`) + React/Vue augmentations |
+| `packages/core/registry/` | `registry.json`: component metadata used by the CLI (`shift-css add`) |
+| `packages/core/templates/` | Astro, React and Vue wrappers the CLI copies into user projects |
+| `packages/core/tests/` | `*.test.ts` unit tests (bun), `e2e/` Playwright visual/a11y/contrast tests |
+| `packages/cli/` | `@shift-css/cli` (`init`, `add`, `types`) |
+| `apps/docs/` | Astro docs site (getshiftcss.com); pages in `src/content/docs/**.mdx` |
+| `docs/selector-spec.md` | Original design spec. It can lag behind the CSS; trust the CSS and types |
+
+**Generated, do not edit:** `packages/core/src/tokens/tokens.css` (edit `tokens/*.json`, then
+`cd packages/core && bun run build:tokens`), `dist/`, `CHANGELOG.md` files and package versions
+(Release Please owns those).
+
+## One component, many files
+
+A component is described in several places, and `packages/core/tests/consistency.test.ts`
+fails, naming the file to fix, when they disagree with the CSS. Adding component `foo`:
+
+1. `packages/core/src/components/foo.css`, styles inside `:where()` for low specificity
+2. `packages/core/src/index.css`: `@import "./components/foo.css" layer(shift.core);`
+3. `packages/core/package.json` exports: `"./components/foo": "./dist/components/foo.css"`
+   (`build.ts` picks up new files automatically)
+4. `packages/core/registry/registry.json`: entry under `components` and `templates`
+5. `packages/core/types/attributes.d.ts`: every `s-foo*` attribute and value union
+6. `packages/core/templates/{astro,react,vue}/Foo.*`
+7. `apps/docs/src/content/docs/components/foo.mdx` and `apps/docs/src/data/navigation.ts`
+8. Markup in `packages/core/tests/e2e/fixtures/components.html` plus a case in
+   `components.visual.ts`. Only button, card, input, skip-link and surface are covered today.
+
+Adding a value (e.g. `s-btn="info"`) means: CSS selector, type union, registry if it is a new
+attribute, and templates/docs that list variants. Removing one means the same in reverse.
+
+## Conventions
+
+- Components: attribute selectors (`[s-card]`, `[s-card="flat"]`). Utilities: classes (`.s-mt-4`).
+  Some utilities are attributes too (`s-flex`, `s-grid`, `s-gap`, `s-truncate`, `s-sr-only`).
+- Component-internal custom properties use `--_` (`--_btn-bg`); public tokens use `--s-`.
+- Seed hues users override are `--shift-hue-{primary,secondary,accent,neutral,success,warning,danger}`
+  (not `--s-hue-*`).
+- Never use `!important`; user CSS wins because all framework CSS is layered
+  (`shift.reset` → `shift.tokens` → `shift.core` → `shift.utils`).
+- Use tokens, not raw values (`var(--s-space-4)`, not `1rem`).
+- New CSS features need a fallback first, then the enhancement in `@supports`.
+  Targets: Chrome 131+, Firefox 133+, Safari 18+.
+- Label form controls with `for`/`id`; give `<img>` `width` and `height`; warning backgrounds
+  need dark text (`--s-warning-950` on `--s-warning-500`).
+- TypeScript: tabs, single quotes, ES5 trailing commas, no `any`. JSON: 2 spaces. Biome does not
+  lint CSS. `bun run lint:fix` formats.
+
+## Gotchas
+
+- **Bundle budget**: gzipped `dist/shift.min.css` must stay under 15KB and is about 14.2KB now.
+  `bun run check` prints the remaining room. Check it before adding CSS.
+- **Shared attribute names**: `s-select` is the select component when bare on `<select>`, and a
+  `user-select` utility with a value (`s-select="none"`). `s-position` is CSS `position`, or the
+  modal side when used on `<dialog s-modal>`.
+- **Tooltip**: the text is the attribute value, `s-tooltip="Save"`; position is `s-tooltip-pos`.
+- **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
+  omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
+- **Types are easy to break silently**: `skipLibCheck` hides errors in `.d.ts` files.
+  `tests/types.probe.tsx` (run by `bun run typecheck`) checks the React augmentation actually
+  applies. Keep `interface HTMLAttributes<T>` named `T`, and keep `.js` extensions on relative
+  imports in `types/`.
+- **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES` in the
+  consistency test. Do not add to it to make a test pass; fix the CSS or the docs.
+
+## Testing
+
+```bash
+bun run test                                  # unit + consistency (bun test, packages/core)
+cd packages/core && bun run test:a11y         # axe accessibility (Playwright)
+cd packages/core && bun run test:contrast     # color contrast (Playwright)
+bun run test:docker                           # visual regression, the only reliable way
+bun run test:docker:update                    # regenerate visual snapshots
+```
+
+Only Linux Chrome visual snapshots are committed. Running `test:visual` or updating snapshots on
+macOS produces snapshots that CI ignores, so use the Docker commands.
+
+## Commits and releases
+
+Conventional commits with the package as scope: `fix(core): …` (patch), `feat(cli): …` (minor),
+`feat(core)!: …` (major), `docs: …`, `chore: …`, `test(core): …`. Release Please opens the release
+PR from these; packages are versioned independently. Do not bump versions or edit changelogs.
