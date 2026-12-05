@@ -48,7 +48,8 @@ function handleClose() {
 </script>
 
 <template>
-	<dialog ref="dialogRef" s-modal :s-size="size" :s-position="position" aria-modal="true" @close="handleClose">
+	<dialog ref="dialogRef" s-modal :s-size="size" :s-position="position === 'center' ? undefined : position"
+		aria-modal="true" @close="handleClose">
 		<slot />
 	</dialog>
 </template>

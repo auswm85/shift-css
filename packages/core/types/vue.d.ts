@@ -16,7 +16,7 @@
  *   /// <reference types="@shift-css/core/types/vue" />
  */
 
-import type { ShiftAttributes } from './attributes';
+import type { ShiftAttributes } from './attributes.js';
 
 // Augment Vue's global component props
 declare module 'vue' {

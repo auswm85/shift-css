@@ -2,7 +2,7 @@ import { forwardRef, type HTMLAttributes } from 'react';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 	/** Badge variant */
-	variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info';
+	variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'accent';
 	/** Badge size */
 	size?: 'sm' | 'lg';
 }

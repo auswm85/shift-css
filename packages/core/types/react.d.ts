@@ -15,8 +15,9 @@
  *   /// <reference types="@shift-css/core/types/react" />
  */
 
-import type { ShiftAttributes } from './attributes';
+import type { ShiftAttributes } from './attributes.js';
 
 declare module 'react' {
-	interface HTMLAttributes<_T> extends ShiftAttributes {}
+	// Must be named T (not _T) to merge with React's declaration; tests/types.probe.tsx checks it
+	interface HTMLAttributes<T> extends ShiftAttributes {}
 }

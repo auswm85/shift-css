@@ -12,7 +12,7 @@
       "dependencies": [],
       "registryDependencies": [],
       "customizationPoints": ["--_badge-bg", "--_badge-text"],
-      "attributes": ["s-badge"]
+      "attributes": ["s-badge", "s-size", "s-pill", "s-dot"]
     },
     "button": {
       "name": "button",
@@ -51,8 +51,11 @@
         "s-card-title",
         "s-card-subtitle",
         "s-card-actions",
+        "s-card-icon",
         "s-interactive",
         "s-horizontal",
+        "s-link",
+        "s-size",
         "s-card-grid",
         "s-card-stack"
       ]
@@ -105,7 +108,15 @@
         "--_menu-padding",
         "--_menu-offset"
       ],
-      "attributes": ["s-menu", "s-menu-item", "s-menu-divider", "s-menu-label"]
+      "attributes": [
+        "s-menu",
+        "s-menu-trigger",
+        "s-menu-items",
+        "s-menu-item",
+        "s-menu-divider",
+        "s-menu-label",
+        "s-danger"
+      ]
     },
     "modal": {
       "name": "modal",
@@ -178,7 +189,7 @@
         "--_skip-shadow",
         "--_skip-z"
       ],
-      "attributes": ["s-skip-link"]
+      "attributes": ["s-skip-link", "s-skip-link-group"]
     },
     "surface": {
       "name": "surface",
@@ -212,7 +223,7 @@
         "--_tooltip-radius",
         "--_tooltip-offset"
       ],
-      "attributes": ["s-tooltip", "s-tooltip-text"]
+      "attributes": ["s-tooltip", "s-tooltip-pos"]
     }
   },
   "templates": {

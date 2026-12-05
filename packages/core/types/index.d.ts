@@ -16,9 +16,11 @@ export type {
 	ShiftBreakpoint,
 	// Component variants
 	ShiftButtonVariant,
+	ShiftCardVariant,
 	ShiftColSpan,
 	ShiftContainer,
 	ShiftContent,
+	ShiftDarkAware,
 	ShiftDisplay,
 	// Layout
 	ShiftFlexVariant,
@@ -29,16 +31,30 @@ export type {
 	ShiftInset,
 	ShiftItems,
 	ShiftJustify,
+	ShiftMenuPlacement,
 	ShiftModalPosition,
 	ShiftOverflow,
+	ShiftOverflowAxis,
 	ShiftPointer,
 	ShiftPosition,
 	ShiftProseVariant,
 	ShiftRowSpan,
+	// Touch
+	ShiftSafeInset,
+	// Scroll
+	ShiftScrollParallax,
+	ShiftScrollProgress,
+	ShiftScrollReveal,
+	ShiftScrollRotate,
 	ShiftSelect,
 	// Sizes
 	ShiftSize,
 	ShiftSizeExtended,
+	ShiftSkipLinkVariant,
 	ShiftSurfaceVariant,
+	ShiftTapTarget,
+	ShiftTheme,
 	ShiftTooltipPosition,
-} from './attributes';
+	ShiftTouchAction,
+	ShiftTruncateLines,
+} from './attributes.js';

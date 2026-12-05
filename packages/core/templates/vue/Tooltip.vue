@@ -20,7 +20,7 @@ withDefaults(defineProps<TooltipProps>(), {
 </script>
 
 <template>
-	<span :s-tooltip="position" :s-tooltip-text="text" :title="text">
+	<span :s-tooltip="text" :s-tooltip-pos="position" :title="text">
 		<slot />
 	</span>
 </template>

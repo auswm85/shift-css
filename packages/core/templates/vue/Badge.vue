@@ -10,7 +10,7 @@
 
 export interface BadgeProps {
 	/** Badge variant */
-	variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info';
+	variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'accent';
 	/** Badge size */
 	size?: 'sm' | 'lg';
 }

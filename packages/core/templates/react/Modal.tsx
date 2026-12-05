@@ -10,7 +10,14 @@ export interface ModalProps extends DialogHTMLAttributes<HTMLDialogElement> {
 export const Modal = forwardRef<HTMLDialogElement, ModalProps>(
 	({ size, position, children, ...rest }, ref) => {
 		return (
-			<dialog ref={ref} s-modal s-size={size} s-position={position} aria-modal="true" {...rest}>
+			<dialog
+				ref={ref}
+				s-modal
+				s-size={size}
+				s-position={position === 'center' ? undefined : position}
+				aria-modal="true"
+				{...rest}
+			>
 				{children}
 			</dialog>
 		);
