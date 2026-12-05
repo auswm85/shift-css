@@ -13,7 +13,7 @@ import { ref, watch } from 'vue';
 
 export interface ModalProps {
 	/** Modal size */
-	size?: 'sm' | 'lg' | 'xl' | 'full';
+	size?: 'sm' | 'lg' | 'full';
 	/** Modal position */
 	position?: 'center' | 'top' | 'bottom' | 'left' | 'right';
 	/** Control modal open state */
@@ -48,7 +48,8 @@ function handleClose() {
 </script>
 
 <template>
-	<dialog ref="dialogRef" s-modal :s-size="size" :s-position="position" aria-modal="true" @close="handleClose">
+	<dialog ref="dialogRef" s-modal :s-size="size" :s-position="position === 'center' ? undefined : position"
+		aria-modal="true" @close="handleClose">
 		<slot />
 	</dialog>
 </template>

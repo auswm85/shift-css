@@ -228,11 +228,11 @@ Atomic utility classes for rapid prototyping.
 <!-- Flex patterns -->
 <div s-flex="center">Centered content</div>
 <div s-flex="between">Space between items</div>
-<div s-flex="col gap-4">Column with gap</div>
+<div s-flex="col" s-gap="md">Column with gap</div>
 
 <!-- Grid -->
 <div s-grid="3">Three columns</div>
-<div s-grid="auto">Auto-fit columns</div>
+<div s-grid="auto-fit">Auto-fit columns</div>
 
 <!-- Container -->
 <div s-container>Centered max-width container</div>
@@ -259,7 +259,7 @@ Atomic utility classes for rapid prototyping.
 ```html
 <p class="s-text-lg s-font-semibold">Large semibold text</p>
 <p class="s-text-sm s-leading-relaxed">Small relaxed text</p>
-<p class="s-truncate">Text that truncates...</p>
+<p s-truncate>Text that truncates...</p>
 ```
 
 ## Customization

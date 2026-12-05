@@ -8,7 +8,7 @@
  */
 
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -81,32 +81,15 @@ function buildIndividualLayers(): void {
 		{ name: 'tokens', path: 'tokens/tokens.css' },
 	];
 
-	// Components (for modular imports)
-	const components = [
-		{ name: 'badge', path: 'components/badge.css' },
-		{ name: 'button', path: 'components/button.css' },
-		{ name: 'card', path: 'components/card.css' },
-		{ name: 'input', path: 'components/input.css' },
-		{ name: 'select', path: 'components/select.css' },
-		{ name: 'menu', path: 'components/menu.css' },
-		{ name: 'modal', path: 'components/modal.css' },
-		{ name: 'prose', path: 'components/prose.css' },
-		{ name: 'skip-link', path: 'components/skip-link.css' },
-		{ name: 'surface', path: 'components/surface.css' },
-		{ name: 'tooltip', path: 'components/tooltip.css' },
-	];
-
-	// Utils (for modular imports)
-	const utils = [
-		{ name: 'layout', path: 'utils/layout.css' },
-		{ name: 'spacing', path: 'utils/spacing.css' },
-		{ name: 'flex', path: 'utils/flex.css' },
-		{ name: 'typography', path: 'utils/typography.css' },
-		{ name: 'visibility', path: 'utils/visibility.css' },
-		{ name: 'scroll', path: 'utils/scroll.css' },
-		{ name: 'touch', path: 'utils/touch.css' },
-		{ name: 'functions', path: 'utils/functions.css' },
-	];
+	// Components and utils (for modular imports) - every .css file in the folder is built,
+	// so adding a file needs no change here (tests/consistency.test.ts checks the exports).
+	const listModules = (dir: string) =>
+		readdirSync(join(SRC_DIR, dir))
+			.filter((file) => file.endsWith('.css'))
+			.sort()
+			.map((file) => ({ name: file.slice(0, -'.css'.length), path: `${dir}/${file}` }));
+	const components = listModules('components');
+	const utils = listModules('utils');
 
 	// Create subdirectories
 	mkdirSync(join(DIST_DIR, 'components'), { recursive: true });
@@ -119,12 +102,15 @@ function buildIndividualLayers(): void {
 		...utils.map((u) => ({ ...u, outputDir: 'utils/' })),
 	];
 
+	const failures: string[] = [];
+
 	for (const module of allModules) {
 		const inputPath = join(SRC_DIR, module.path);
 		const outputPath = join(DIST_DIR, `${module.outputDir}${module.name}.css`);
 
 		if (!existsSync(inputPath)) {
-			console.log(`  ⚠ Skipping ${module.name} (file not found)`);
+			console.error(`  ✗ ${module.path} not found`);
+			failures.push(module.path);
 			continue;
 		}
 
@@ -141,7 +127,12 @@ function buildIndividualLayers(): void {
 			console.log(`  ✓ ${module.outputDir}${module.name}.css (${sizeKB} KB)`);
 		} catch (error) {
 			console.error(`  ✗ Error building ${module.name}:`, error);
+			failures.push(module.path);
 		}
+	}
+
+	if (failures.length > 0) {
+		throw new Error(`Failed to build ${failures.length} module(s): ${failures.join(', ')}`);
 	}
 }
 
@@ -190,14 +181,25 @@ function build(_options: BuildOptions = {}): void {
 function watchMode(): void {
 	console.log('👀 Watching for changes...\n');
 
-	// Initial build
-	build();
-
-	// Watch src directory
-	watch(SRC_DIR, { recursive: true }, (_event, filename) => {
-		if (filename?.endsWith('.css')) {
-			console.log(`\n🔄 ${filename} changed, rebuilding...`);
+	// Keep watching after a failed build; the error is already logged
+	const rebuild = () => {
+		try {
 			build();
+		} catch (error) {
+			console.error(`\n✗ Build failed: ${error instanceof Error ? error.message : error}\n`);
+		}
+	};
+
+	// Initial build
+	rebuild();
+
+	// Watch src directory. Every build regenerates src/tokens/tokens.css, so reacting to it
+	// would rebuild forever; token changes are picked up from tokens/*.json below.
+	const generatedTokens = join('tokens', 'tokens.css');
+	watch(SRC_DIR, { recursive: true }, (_event, filename) => {
+		if (filename?.endsWith('.css') && filename !== generatedTokens) {
+			console.log(`\n🔄 ${filename} changed, rebuilding...`);
+			rebuild();
 		}
 	});
 
@@ -207,7 +209,7 @@ function watchMode(): void {
 		watch(tokensDir, { recursive: true }, (_event, filename) => {
 			if (filename?.endsWith('.json')) {
 				console.log(`\n🔄 Token ${filename} changed, rebuilding...`);
-				build();
+				rebuild();
 			}
 		});
 	}

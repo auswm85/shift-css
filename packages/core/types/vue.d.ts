@@ -16,14 +16,16 @@
  *   /// <reference types="@shift-css/core/types/vue" />
  */
 
-import type { ShiftAttributes } from './attributes';
+import type { ShiftAttributes } from './attributes.js';
 
 // Augment Vue's global component props
 declare module 'vue' {
 	interface ComponentCustomProps extends ShiftAttributes {}
 }
 
-// Augment @vue/runtime-dom for template type checking
-declare module '@vue/runtime-dom' {
+// Augment 'vue' (which re-exports @vue/runtime-dom's HTMLAttributes) for template type
+// checking. Augmenting '@vue/runtime-dom' directly does nothing when that package can't be
+// resolved from the user's project (pnpm, Bun isolated installs).
+declare module 'vue' {
 	interface HTMLAttributes extends ShiftAttributes {}
 }

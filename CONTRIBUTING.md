@@ -31,7 +31,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 ### Prerequisites
 
 - [Bun](https://bun.sh/) v1.0 or higher
-- [Node.js](https://nodejs.org/) v20 or higher (for compatibility)
+- [Node.js](https://nodejs.org/) v22 or higher
 - A modern browser for testing (Chrome 131+, Firefox 133+, or Safari 18+)
 
 ### Quick Setup
@@ -91,41 +91,27 @@ The documentation site at `http://localhost:4321` serves as the primary developm
 ```
 shift-css/
 ├── packages/
-│   └── core/                    # @shift-css/core package
-│       ├── src/
-│       │   ├── index.css        # Layer orchestration entry
-│       │   ├── base/
-│       │   │   └── reset.css    # Browser reset, fluid typography
-│       │   ├── tokens/
-│       │   │   └── tokens.css   # Generated CSS custom properties
-│       │   ├── components/
-│       │   │   ├── surface.css  # Surface component
-│       │   │   ├── button.css   # Button component
-│       │   │   ├── card.css     # Card component
-│       │   │   └── input.css    # Input component
-│       │   └── utils/
-│       │       ├── layout.css   # Flex, grid, container
-│       │       ├── spacing.css  # Margin, padding, gap
-│       │       ├── typography.css
-│       │       ├── flex.css
-│       │       └── visibility.css
-│       ├── tokens/              # Token definitions (JSON)
-│       │   ├── colors.json      # Color scales and hues
-│       │   ├── semantic.json    # Light/dark mappings
-│       │   └── spacing.json     # Spacing and radius
-│       ├── scripts/
-│       │   ├── generate-colors.ts  # Token generator
-│       │   ├── build.ts            # CSS bundler
-│       │   └── utils.ts            # Helper functions
-│       ├── tests/
-│       │   ├── e2e/             # Playwright tests
-│       │   ├── utils.test.ts    # Unit tests
-│       │   └── generator.test.ts
-│       └── dist/                # Built output
+│   ├── core/                    # @shift-css/core package
+│   │   ├── src/
+│   │   │   ├── index.css        # Layer orchestration entry
+│   │   │   ├── base/reset.css   # Browser reset, fluid typography
+│   │   │   ├── tokens/tokens.css  # Generated from tokens/*.json (do not edit)
+│   │   │   ├── components/      # badge, button, card, input, menu, modal, prose,
+│   │   │   │                    # select, skip-link, surface, tooltip
+│   │   │   └── utils/           # flex, functions, layout, scroll, spacing,
+│   │   │                        # touch, typography, visibility
+│   │   ├── tokens/              # Token definitions (colors, semantic, spacing JSON)
+│   │   ├── scripts/             # build.ts, generate-colors.ts, check-size.ts
+│   │   ├── types/               # Published TypeScript types for s-* attributes
+│   │   ├── registry/            # Component registry used by the CLI
+│   │   ├── templates/           # Astro, React and Vue component wrappers
+│   │   ├── tests/               # Unit, consistency and Playwright e2e tests
+│   │   └── dist/                # Built output
+│   └── cli/                     # @shift-css/cli package
 ├── apps/
 │   └── docs/                    # Astro documentation site
-├── .changeset/                  # Changeset files
 ├── biome.json                   # Linter/formatter config
+├── release-please-config.json   # Release configuration
 └── package.json                 # Root workspace config
 ```
 
@@ -151,11 +137,9 @@ Branch naming conventions:
 
 #### Adding a New Component
 
-1. Create the CSS file in `packages/core/src/components/`
-2. Import it in `packages/core/src/index.css`
-3. Add documentation in `apps/docs/src/content/docs/components/`
-4. Add visual tests in `packages/core/tests/e2e/`
-5. Update the README if needed
+A component touches the CSS, `src/index.css`, package exports, the registry, types, three
+framework templates and the docs. Follow the checklist in
+[AGENTS.md](AGENTS.md#one-component-many-files); `bun run test` fails and names anything you missed.
 
 #### Modifying Tokens
 
@@ -173,15 +157,17 @@ Branch naming conventions:
 ### 3. Test Your Changes
 
 ```bash
-# Run all tests
-bun run test
+# Everything CI checks except browser tests: lint, typecheck, build, unit tests, bundle size
+bun run check
 
-# Specific test suites
-bun run test:unit        # Unit tests
-bun run test:e2e         # E2E tests
-bun run test:visual      # Visual regression
+# Browser test suites (from packages/core)
+cd packages/core
+bun run test:e2e         # All Playwright projects
 bun run test:a11y        # Accessibility
 bun run test:contrast    # Color contrast
+
+# Visual regression: run in Docker (from the repo root) so snapshots match CI
+bun run test:docker
 ```
 
 ### 4. Lint and Format
@@ -197,19 +183,11 @@ bun run lint:fix
 bun run format
 ```
 
-### 5. Create a Changeset
+### 5. Write Conventional Commits
 
-For any user-facing changes, create a changeset:
-
-```bash
-bun run changeset
-```
-
-Follow the prompts to:
-
-1. Select the package(s) affected
-2. Choose the version bump type (patch/minor/major)
-3. Write a description of your changes
+Releases are generated from commit messages, so use the format in
+[Commit Messages](#commit-messages) with the package as scope, e.g. `fix(core): …` or
+`feat(cli): …`. There is no separate changeset step.
 
 ## Code Style
 
@@ -347,13 +325,12 @@ chore(deps): update lightning-css to v1.28
 
 ### Before Submitting
 
-1. **Ensure all tests pass**: `bun run test`
-2. **Lint your code**: `bun run lint`
-3. **Update documentation** if needed
-4. **Create a changeset** for user-facing changes
-5. **Update snapshots** if visual changes are intentional:
+1. **Run the checks**: `bun run check`
+2. **Update documentation** if needed
+3. **Use conventional commits** with a package scope (they drive the changelog)
+4. **Update snapshots** if visual changes are intentional (in Docker, so they match CI):
    ```bash
-   bun run test:update-snapshots
+   bun run test:docker:update
    ```
 
 ### PR Title
@@ -393,17 +370,19 @@ packages/core/tests/
 │   ├── components.visual.ts     # Component visuals
 │   └── fixtures/                # Test HTML files
 ├── utils.test.ts                # Utility functions
-└── generator.test.ts            # Token generation
+├── generator.test.ts            # Token generation
+├── consistency.test.ts          # CSS vs exports, registry, types, templates and docs
+└── types.probe.tsx              # Compiled by `bun run typecheck` to check the React types
 ```
 
 ### Running Tests
 
 ```bash
-# All tests
+# Unit and consistency tests (from the repo root)
 bun run test
 
-# Unit tests only
-bun run test:unit
+# The rest run from packages/core
+cd packages/core
 
 # Visual regression (Chrome)
 bun run test:visual
@@ -416,10 +395,10 @@ bun run test:a11y
 
 # Contrast validation
 bun run test:contrast
-
-# Update snapshots
-bun run test:update-snapshots
 ```
+
+Only Linux Chrome snapshots are committed. To compare against or regenerate them, use
+`bun run test:docker` / `bun run test:docker:update` from the repo root.
 
 ### Writing Tests
 
@@ -451,27 +430,17 @@ test("component is accessible", async ({ page }) => {
 
 ## Release Process
 
-Releases are managed through [Changesets](https://github.com/changesets/changesets).
+Releases are managed by [Release Please](https://github.com/googleapis/release-please) from
+conventional commits. `@shift-css/core` and `@shift-css/cli` are versioned independently.
 
 ### Creating a Release (Maintainers)
 
-1. **Merge changesets**: PRs with changesets are merged to `main`
+1. Run the **Release Please** workflow from the Actions tab (it also runs on pushes to `main`
+   that touch a package).
+2. Review the release PR it opens: version bump and generated `CHANGELOG.md`.
+3. Merge it. Tags are created and the package is published to npm with provenance.
 
-2. **Version packages**:
-
-   ```bash
-   bun run version
-   ```
-
-   This consumes changesets and updates package versions.
-
-3. **Review changes**: Check `CHANGELOG.md` and version bumps
-
-4. **Publish**:
-   ```bash
-   bun run release
-   ```
-   This builds and publishes to npm.
+Do not bump versions or edit changelogs by hand.
 
 ### Versioning
 
@@ -487,7 +456,7 @@ Releases are managed through [Changesets](https://github.com/changesets/changese
 
 ### Resources
 
-- [Documentation](https://auswm85.github.io/shift-css)
+- [Documentation](https://getshiftcss.com)
 - [OKLCH Color Space](https://oklch.com/)
 - [CSS Cascade Layers](https://developer.mozilla.org/en-US/docs/Web/CSS/@layer)
 - [Lightning CSS](https://lightningcss.dev/)
