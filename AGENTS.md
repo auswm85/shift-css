@@ -80,7 +80,8 @@ attribute, and templates/docs that list variants. Removing one means the same in
 - **Tooltip**: the text is the attribute value, `s-tooltip="Save"`; position is `s-tooltip-pos`.
 - **Exact vs token values**: `[s-flex="col"]` matches only the whole value, so `s-flex="col wrap"`
   is not a column. Space-separated lists only work for `~=` selectors (`s-hide-on="sm lg"`,
-  `s-flex="wrap"`). The consistency test enforces this.
+  `s-flex="wrap"`). Exception: `s-show-on` takes one breakpoint, because a list hides the
+  element at every width. The consistency test enforces this.
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
   omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
 - **Types are easy to break silently**: `skipLibCheck` hides errors in `.d.ts` files.

@@ -25,6 +25,12 @@ const DEFAULT_VALUES: Record<string, string[]> = {
 };
 
 /**
+ * Attributes with `~=` selectors where a space-separated list is still wrong. Each
+ * s-show-on value hides the element outside its range, so "sm lg" hides it everywhere.
+ */
+const SINGLE_TOKEN_ATTRIBUTES = ['s-show-on'];
+
+/**
  * Utility classes the docs site uses that core does not define yet.
  * Either add the CSS or remove the usage, then delete the entry here.
  */
@@ -310,6 +316,7 @@ describe('attributes and classes used in templates, docs and READMEs exist', () 
 		if (values.exact.has(value) || (DEFAULT_VALUES[usage.name] ?? []).includes(value)) return false;
 		// Space-separated lists only work when every token has a ~= selector
 		const tokens = value.split(/\s+/);
+		if (tokens.length > 1 && SINGLE_TOKEN_ATTRIBUTES.includes(usage.name)) return true;
 		return !(values.tokens.size > 0 && tokens.every((token) => values.tokens.has(token)));
 	};
 

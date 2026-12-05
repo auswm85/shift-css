@@ -147,7 +147,7 @@ export type ShiftDisplay =
 /** Responsive breakpoints for hide-on / show-on */
 export type ShiftBreakpoint = 'sm' | 'md' | 'lg' | 'xl';
 
-/** One or more space-separated breakpoints, e.g. "sm lg" */
+/** One or more space-separated breakpoints for s-hide-on, e.g. "sm lg" */
 export type ShiftBreakpointList =
 	| ShiftBreakpoint
 	| `${ShiftBreakpoint} ${ShiftBreakpoint}`
@@ -254,7 +254,11 @@ export interface ShiftAttributes {
 
 	// Visibility attributes
 	's-hide-on'?: ShiftBreakpointList;
-	's-show-on'?: ShiftBreakpointList;
+	/**
+	 * Single breakpoint only: each value hides the element outside its range, so a list
+	 * like "sm lg" would hide it at every width.
+	 */
+	's-show-on'?: ShiftBreakpoint;
 	's-overflow'?: ShiftOverflow;
 	's-overflow-x'?: ShiftOverflowAxis;
 	's-overflow-y'?: ShiftOverflowAxis;
