@@ -15,6 +15,7 @@ jobs:
       cli: ${{ steps.filter.outputs.cli }}
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
+      readme: ${{ steps.filter.outputs.readme }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -36,6 +37,8 @@ jobs:
               - 'biome.json'
             docs:
               - 'apps/docs/**'
+            readme:
+              - 'README.md'
 
   lint:
     name: Lint
@@ -79,25 +82,7 @@ jobs:
 
       - name: Check bundle size
         if: needs.changes.outputs.core == 'true'
-        run: |
-          MINIFIED_SIZE=$(stat -c%s packages/core/dist/shift.min.css 2>/dev/null || stat -f%z packages/core/dist/shift.min.css)
-          MINIFIED_KB=$(echo "scale=2; $MINIFIED_SIZE / 1024" | bc)
-          GZIP_SIZE=$(gzip -c packages/core/dist/shift.min.css | wc -c)
-          GZIP_KB=$(echo "scale=2; $GZIP_SIZE / 1024" | bc)
-
-          echo "📊 Bundle Size Report"
-          echo "====================="
-          echo "Minified: ${MINIFIED_KB} KB"
-          echo "Gzipped:  ${GZIP_KB} KB"
-
-          # Fail if gzipped size exceeds 15KB target
-          MAX_SIZE=15360
-          if [ "$GZIP_SIZE" -gt "$MAX_SIZE" ]; then
-            echo "❌ Bundle exceeds 15KB gzipped target!"
-            exit 1
-          else
-            echo "✅ Bundle size within target (<15KB gzipped)"
-          fi
+        run: cd packages/core && bun run check:size
 
       - name: Upload artifacts
         if: needs.changes.outputs.core == 'true'
@@ -135,7 +120,7 @@ jobs:
   test:
     name: Unit Tests
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.readme == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -204,7 +189,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: "22"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

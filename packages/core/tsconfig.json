@@ -16,6 +16,6 @@
     "jsx": "react-jsx",
     "types": ["bun"]
   },
-  "include": ["scripts/**/*.ts", "tests/**/*.ts", "templates/**/*.tsx"],
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "templates/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }
