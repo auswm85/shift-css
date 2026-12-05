@@ -14,8 +14,6 @@ import { onMounted, computed } from 'vue';
  */
 
 export interface MenuProps {
-	/** Menu size */
-	size?: 'sm' | 'lg';
 	/** Accessible label for the menu */
 	ariaLabel?: string;
 	/** ID of element that labels the menu */
@@ -34,7 +32,7 @@ onMounted(() => {
 </script>
 
 <template>
-	<div v-if="hasAccessibleName" s-menu :s-size="size" role="menu" :aria-label="ariaLabel"
+	<div v-if="hasAccessibleName" s-menu role="menu" :aria-label="ariaLabel"
 		:aria-labelledby="ariaLabelledby">
 		<slot />
 	</div>

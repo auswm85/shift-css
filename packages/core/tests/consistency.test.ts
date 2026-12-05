@@ -297,31 +297,56 @@ describe('types/attributes.d.ts', () => {
 	});
 });
 
-test('template props bound to s-* attributes only offer values the CSS styles', () => {
-	// Catches e.g. a Vue/Astro `variant?: 'info'` bound with :s-badge="variant". React templates
-	// are also typechecked, but Vue and Astro templates are not.
-	const problems: string[] = [];
+test('template props bound to s-* attributes only offer values their component styles', () => {
+	// Catches e.g. a Vue/Astro `variant?: 'info'` bound with :s-badge="variant". Values are
+	// checked against the template's own component CSS, its registryDependencies and the
+	// utility CSS (which applies to any element), so a size only button.css defines does not
+	// pass for a modal. React templates are also typechecked; Vue and Astro templates are not.
+	const registry = JSON.parse(read(join(CORE, 'registry/registry.json')));
+	const entries: Record<string, { files: { css: string }; registryDependencies: string[] }> =
+		registry.components;
+	const templates: Record<string, Record<string, string>> = registry.templates;
+	const utilityCss = srcCss.filter((file) => !file.includes('/components/'));
 	const binding = /(?::(s-[a-z-]+)="([A-Za-z_$][\w$]*)"|\s(s-[a-z-]+)=\{([A-Za-z_$][\w$]*)\})/g;
-	for (const file of walk(join(CORE, 'templates'))) {
-		const source = read(file);
-		for (const match of source.matchAll(binding)) {
-			const attribute = (match[1] ?? match[3]) as string;
-			const prop = (match[2] ?? match[4]) as string;
-			const values = api.attributes.get(attribute);
-			if (!values || allValues(values).size === 0) continue;
-			const declaration = source.match(new RegExp(`\\b${prop}\\??:\\s*([^;]+);`));
-			if (!declaration) {
-				problems.push(`${rel(file)}: no type found for prop "${prop}" bound to ${attribute}`);
-				continue;
-			}
-			const offered = [...(declaration[1] as string).matchAll(/'([^']*)'/g)].map(
-				(literal) => literal[1] as string
-			);
-			const allowed = new Set([...allValues(values), ...(DEFAULT_VALUES[attribute] ?? [])]);
-			for (const value of offered.filter((value) => !allowed.has(value))) {
-				problems.push(
-					`${rel(file)}: prop "${prop}" offers '${value}', but ${attribute}="${value}" has no CSS`
+	const problems: string[] = [];
+
+	for (const [component, set] of Object.entries(templates)) {
+		const entry = entries[component];
+		if (!entry) continue; // reported by the registry tests
+		const componentCss = [entry, ...entry.registryDependencies.map((dep) => entries[dep])]
+			.filter((item) => item !== undefined)
+			.map((item) => join(CORE, 'src', item.files.css));
+		const scope = parseCss([...componentCss, ...utilityCss]).attributes;
+
+		for (const path of Object.values(set)) {
+			const file = join(CORE, path);
+			if (!existsSync(file)) continue; // reported by the registry tests
+			const source = read(file);
+			for (const match of source.matchAll(binding)) {
+				const attribute = (match[1] ?? match[3]) as string;
+				const prop = (match[2] ?? match[4]) as string;
+				const values = scope.get(attribute);
+				if (!values) {
+					problems.push(
+						`${path}: ${attribute} has no effect; ${entry.files.css} does not style it`
+					);
+					continue;
+				}
+				if (allValues(values).size === 0) continue; // presence-only or free text
+				const declaration = source.match(new RegExp(`\\b${prop}\\??:\\s*([^;]+);`));
+				if (!declaration) {
+					problems.push(`${path}: no type found for prop "${prop}" bound to ${attribute}`);
+					continue;
+				}
+				const offered = [...(declaration[1] as string).matchAll(/'([^']*)'/g)].map(
+					(literal) => literal[1] as string
 				);
+				const allowed = new Set([...allValues(values), ...(DEFAULT_VALUES[attribute] ?? [])]);
+				for (const value of offered.filter((value) => !allowed.has(value))) {
+					problems.push(
+						`${path}: prop "${prop}" offers '${value}', but ${entry.files.css} has no ${attribute}="${value}"`
+					);
+				}
 			}
 		}
 	}

@@ -2,7 +2,7 @@ import { type DialogHTMLAttributes, forwardRef } from 'react';
 
 export interface ModalProps extends DialogHTMLAttributes<HTMLDialogElement> {
 	/** Modal size */
-	size?: 'sm' | 'lg' | 'xl' | 'full';
+	size?: 'sm' | 'lg' | 'full';
 	/** Modal position */
 	position?: 'center' | 'top' | 'bottom' | 'left' | 'right';
 }

@@ -1,15 +1,9 @@
 import { forwardRef, type HTMLAttributes, useEffect } from 'react';
 
-export interface MenuProps extends HTMLAttributes<HTMLDivElement> {
-	/** Menu size */
-	size?: 'sm' | 'lg';
-}
+export type MenuProps = HTMLAttributes<HTMLDivElement>;
 
 export const Menu = forwardRef<HTMLDivElement, MenuProps>(
-	(
-		{ size, children, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...rest },
-		ref
-	) => {
+	({ children, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...rest }, ref) => {
 		useEffect(() => {
 			if (!ariaLabel && !ariaLabelledby) {
 				console.warn(
@@ -26,7 +20,6 @@ export const Menu = forwardRef<HTMLDivElement, MenuProps>(
 			<div
 				ref={ref}
 				s-menu
-				s-size={size}
 				role="menu"
 				aria-label={ariaLabel}
 				aria-labelledby={ariaLabelledby}

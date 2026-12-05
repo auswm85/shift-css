@@ -13,7 +13,7 @@ import { ref, watch } from 'vue';
 
 export interface ModalProps {
 	/** Modal size */
-	size?: 'sm' | 'lg' | 'xl' | 'full';
+	size?: 'sm' | 'lg' | 'full';
 	/** Modal position */
 	position?: 'center' | 'top' | 'bottom' | 'left' | 'right';
 	/** Control modal open state */
