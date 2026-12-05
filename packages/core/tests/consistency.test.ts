@@ -57,21 +57,30 @@ const cssFilesIn = (dir: string) =>
 		.sort();
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+interface AttributeValues {
+	/** Values matched as the whole attribute: [s-flex="col"] */
+	exact: Set<string>;
+	/** Values matched as one space-separated token: [s-hide-on~="sm"] */
+	tokens: Set<string>;
+}
+
 interface CssApi {
-	/** attribute → values that have their own selector */
-	attributes: Map<string, Set<string>>;
+	attributes: Map<string, AttributeValues>;
 	classes: Set<string>;
 }
 
+const allValues = (values: AttributeValues) => new Set([...values.exact, ...values.tokens]);
+
 function parseCss(files: string[]): CssApi {
-	const attributes = new Map<string, Set<string>>();
+	const attributes = new Map<string, AttributeValues>();
 	const classes = new Set<string>();
 	for (const file of files) {
 		const css = stripComments(read(file));
-		for (const match of css.matchAll(/\[(s-(?:[a-z0-9-]|\\:)+)(?:~?=["']?([^"'\]]+)["']?)?\]/g)) {
+		const selector = /\[(s-(?:[a-z0-9-]|\\:)+)(?:(~?)=["']?([^"'\]]+)["']?)?\]/g;
+		for (const match of css.matchAll(selector)) {
 			const name = (match[1] as string).replace(/\\:/g, ':');
-			const values = attributes.get(name) ?? new Set<string>();
-			if (match[2]) values.add(match[2]);
+			const values = attributes.get(name) ?? { exact: new Set(), tokens: new Set() };
+			if (match[3]) (match[2] ? values.tokens : values.exact).add(match[3]);
 			attributes.set(name, values);
 		}
 		for (const match of css.matchAll(/\.(s-(?:[a-z0-9_-]|\\.)+)/g)) {
@@ -110,7 +119,10 @@ function parseTypes(): Map<string, string[] | null> {
 
 interface Usage {
 	kind: 'attribute' | 'value' | 'class';
+	/** Class or attribute name */
 	name: string;
+	/** Literal attribute value, for kind 'value' */
+	value?: string;
 	where: string;
 }
 
@@ -134,11 +146,7 @@ function findUsages(file: string): Usage[] {
 			const name = raw.replace(/^:/, '');
 			if (!name.startsWith('s-')) continue;
 			usages.push({ kind: 'attribute', name, where });
-			if (!bound && literal) {
-				for (const value of literal.split(/\s+/)) {
-					usages.push({ kind: 'value', name: `${name}="${value}"`, where });
-				}
-			}
+			if (!bound && literal) usages.push({ kind: 'value', name, value: literal.trim(), where });
 		}
 	}
 	return usages;
@@ -214,15 +222,20 @@ describe('registry/registry.json', () => {
 
 	test('listed attributes match the ones each component CSS uses', () => {
 		const problems: string[] = [];
+		const cssOf = (entry: { files: { css: string } }) =>
+			parseCss([join(CORE, 'src', entry.files.css)]).attributes;
 		for (const [name, entry] of Object.entries(entries)) {
-			const own = parseCss([join(CORE, 'src', entry.files.css)]).attributes;
-			const listed = new Set([
-				...entry.attributes,
-				...entry.registryDependencies.flatMap((dep) => entries[dep]?.attributes ?? []),
-			]);
+			const deps = entry.registryDependencies.flatMap((dep) =>
+				entries[dep] ? [entries[dep]] : []
+			);
+			const own = cssOf(entry);
+			const usable = new Set([...own.keys(), ...deps.flatMap((dep) => [...cssOf(dep).keys()])]);
+			const listed = new Set([...entry.attributes, ...deps.flatMap((dep) => dep.attributes)]);
 			for (const attribute of entry.attributes) {
-				if (!api.attributes.has(attribute)) {
-					problems.push(`registry ${name}: "${attribute}" is not used by any CSS`);
+				if (!usable.has(attribute)) {
+					problems.push(
+						`registry ${name}: "${attribute}" is not used by ${entry.files.css} or its registryDependencies`
+					);
 				}
 			}
 			for (const attribute of own.keys()) {
@@ -250,7 +263,8 @@ describe('types/attributes.d.ts', () => {
 
 	test('value unions match the values the CSS styles', () => {
 		const problems: string[] = [];
-		for (const [name, cssValues] of api.attributes) {
+		for (const [name, values] of api.attributes) {
+			const cssValues = allValues(values);
 			const typed = types.get(name);
 			if (typed === undefined || typed === null) continue;
 			const defaults = DEFAULT_VALUES[name] ?? [];
@@ -289,17 +303,23 @@ describe('attributes and classes used in templates, docs and READMEs exist', () 
 	const unknown = (usage: Usage): boolean => {
 		if (usage.kind === 'class') return !api.classes.has(usage.name);
 		if (usage.kind === 'attribute') return !api.attributes.has(usage.name);
-		const [, name = '', value = ''] = usage.name.match(/^(.+?)="(.*)"$/) ?? [];
-		const values = api.attributes.get(name);
+		const values = api.attributes.get(usage.name);
+		const value = usage.value ?? '';
 		// Presence-only and free-text attributes (e.g. s-tooltip) accept any value
-		if (!values || values.size === 0) return false;
-		return !values.has(value) && !(DEFAULT_VALUES[name] ?? []).includes(value);
+		if (!values || allValues(values).size === 0) return false;
+		if (values.exact.has(value) || (DEFAULT_VALUES[usage.name] ?? []).includes(value)) return false;
+		// Space-separated lists only work when every token has a ~= selector
+		const tokens = value.split(/\s+/);
+		return !(values.tokens.size > 0 && tokens.every((token) => values.tokens.has(token)));
 	};
 
 	test('no unknown attributes or values', () => {
 		const problems = usages
 			.filter((usage) => usage.kind !== 'class' && unknown(usage))
-			.map((usage) => `${usage.where}: ${usage.name} has no matching CSS`);
+			.map((usage) => {
+				const what = usage.kind === 'value' ? `${usage.name}="${usage.value}"` : usage.name;
+				return `${usage.where}: ${what} has no matching CSS`;
+			});
 		expect(problems).toEqual([]);
 	});
 

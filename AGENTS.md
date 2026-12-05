@@ -78,6 +78,9 @@ attribute, and templates/docs that list variants. Removing one means the same in
   `user-select` utility with a value (`s-select="none"`). `s-position` is CSS `position`, or the
   modal side when used on `<dialog s-modal>`.
 - **Tooltip**: the text is the attribute value, `s-tooltip="Save"`; position is `s-tooltip-pos`.
+- **Exact vs token values**: `[s-flex="col"]` matches only the whole value, so `s-flex="col wrap"`
+  is not a column. Space-separated lists only work for `~=` selectors (`s-hide-on="sm lg"`,
+  `s-flex="wrap"`). The consistency test enforces this.
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
   omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
 - **Types are easy to break silently**: `skipLibCheck` hides errors in `.d.ts` files.

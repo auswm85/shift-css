@@ -147,6 +147,13 @@ export type ShiftDisplay =
 /** Responsive breakpoints for hide-on / show-on */
 export type ShiftBreakpoint = 'sm' | 'md' | 'lg' | 'xl';
 
+/** One or more space-separated breakpoints, e.g. "sm lg" */
+export type ShiftBreakpointList =
+	| ShiftBreakpoint
+	| `${ShiftBreakpoint} ${ShiftBreakpoint}`
+	| `${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint}`
+	| `${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint}`;
+
 /** Color scheme override */
 export type ShiftTheme = 'light' | 'dark';
 
@@ -246,8 +253,8 @@ export interface ShiftAttributes {
 	's-display'?: ShiftDisplay;
 
 	// Visibility attributes
-	's-hide-on'?: ShiftBreakpoint;
-	's-show-on'?: ShiftBreakpoint;
+	's-hide-on'?: ShiftBreakpointList;
+	's-show-on'?: ShiftBreakpointList;
 	's-overflow'?: ShiftOverflow;
 	's-overflow-x'?: ShiftOverflowAxis;
 	's-overflow-y'?: ShiftOverflowAxis;

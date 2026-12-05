@@ -10,6 +10,7 @@ import '../types/react.ts';
 export const valid = (
 	<div s-surface="floating" s-menu="top-end" s-truncate="2" s-theme="dark" s-focus:not-sr-only>
 		<button s-btn="primary" s-size="sm" type="button" />
+		<nav s-hide-on="sm lg" />
 	</div>
 );
 
@@ -18,3 +19,6 @@ export const invalidValue = <div s-surface="overlay" />;
 
 // @ts-expect-error attribute values are strings
 export const invalidType = <div s-surface={42} />;
+
+// @ts-expect-error 'huge' is not a breakpoint
+export const invalidBreakpoint = <div s-hide-on="sm huge" />;

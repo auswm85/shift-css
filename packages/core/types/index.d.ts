@@ -14,6 +14,7 @@ export type {
 	ShiftBadgeVariant,
 	// Visibility
 	ShiftBreakpoint,
+	ShiftBreakpointList,
 	// Component variants
 	ShiftButtonVariant,
 	ShiftCardVariant,
