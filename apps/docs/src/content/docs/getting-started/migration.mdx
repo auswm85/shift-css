@@ -62,6 +62,14 @@ The CLI scaffolds your entry point with the proper layer hierarchy:
 
 @import "@shift-css/core";
 
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
+}
+
 /* Your custom styles below */
 ```
 
@@ -87,6 +95,14 @@ The CLI scaffolds your entry point with the proper layer hierarchy:
 /* @import "./bootstrap.min.css" layer(legacy); */
 
 @import "@shift-css/core";
+
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
+}
 
 /* Your custom styles below */
 ```
@@ -172,7 +188,7 @@ For projects with existing CSS (Bootstrap, Tailwind, etc.). Your existing CSS is
 
 ## Customizing After Init
 
-Override seed hues in your stylesheet:
+Change the hues in the `:root` block that init wrote, for example to purple:
 
 ```css
 :root {

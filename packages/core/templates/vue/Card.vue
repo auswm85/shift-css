@@ -28,7 +28,7 @@ withDefaults(defineProps<CardProps>(), {
 </script>
 
 <template>
-	<article :s-card="variant" :s-surface="surface" :s-size="size" :s-interactive="interactive ? '' : undefined"
+	<article :s-card="variant ?? ''" :s-surface="surface" :s-size="size" :s-interactive="interactive ? '' : undefined"
 		:s-horizontal="horizontal ? '' : undefined">
 		<slot />
 	</article>

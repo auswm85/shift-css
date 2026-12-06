@@ -72,6 +72,13 @@ function bundleCSS(entryPath: string, outputPath: string, minify: boolean = fals
 	}
 }
 
+const LAYER_OF: Record<string, string> = {
+	base: 'shift.reset',
+	tokens: 'shift.tokens',
+	components: 'shift.core',
+	utils: 'shift.utils',
+};
+
 function buildIndividualLayers(): void {
 	console.log('📦 Building individual layers...');
 
@@ -81,8 +88,7 @@ function buildIndividualLayers(): void {
 		{ name: 'tokens', path: 'tokens/tokens.css' },
 	];
 
-	// Components and utils (for modular imports) - every .css file in the folder is built,
-	// so adding a file needs no change here (tests/consistency.test.ts checks the exports).
+	// Every .css file in the folder is built; the consistency test checks the exports match
 	const listModules = (dir: string) =>
 		readdirSync(join(SRC_DIR, dir))
 			.filter((file) => file.endsWith('.css'))
@@ -122,8 +128,15 @@ function buildIndividualLayers(): void {
 				targets,
 			});
 
-			writeFileSync(outputPath, result.code);
-			const sizeKB = (result.code.length / 1024).toFixed(2);
+			// Same layers as the full bundle, so user CSS still wins without !important
+			const layer = LAYER_OF[module.path.split('/')[0] as string] as string;
+			const code = new TextDecoder().decode(result.code);
+			const layered = code.trimStart().startsWith(`@layer ${layer} `)
+				? code
+				: `@layer ${layer} {\n${code}}\n`;
+			const output = `@layer ${Object.values(LAYER_OF).join(', ')};\n\n${layered}`;
+			writeFileSync(outputPath, output);
+			const sizeKB = (output.length / 1024).toFixed(2);
 			console.log(`  ✓ ${module.outputDir}${module.name}.css (${sizeKB} KB)`);
 		} catch (error) {
 			console.error(`  ✗ Error building ${module.name}:`, error);

@@ -17,6 +17,8 @@ export interface Props {
 	disabled?: boolean;
 	/** Required field */
 	required?: boolean;
+	/** Invalid state (sets aria-invalid) */
+	error?: boolean;
 	/** Placeholder option */
 	placeholder?: string;
 	/** Options array */
@@ -33,6 +35,7 @@ const {
 	size,
 	disabled = false,
 	required = false,
+	error = false,
 	placeholder,
 	options = [],
 	value,
@@ -48,6 +51,7 @@ const {
 	id={id}
 	disabled={disabled}
 	required={required}
+	aria-invalid={error ? 'true' : undefined}
 	class={className}
 	{...rest}
 >

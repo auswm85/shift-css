@@ -50,7 +50,8 @@ export function generateStylesheet(
 	mode: ArchitectureMode,
 	detectedFrameworks: DetectedFramework[] = [],
 	/** Where the stylesheet will be written, relative to the project root */
-	stylesheetPath: string = DEFAULT_CONFIG.paths.stylesheet
+	stylesheetPath: string = DEFAULT_CONFIG.paths.stylesheet,
+	hues: ShiftConfig['hues'] = DEFAULT_CONFIG.hues
 ): string {
 	const lines: string[] = [];
 
@@ -98,11 +99,15 @@ export function generateStylesheet(
 		lines.push('');
 	}
 
-	// Shift CSS (puts itself in the shift.* layers)
 	lines.push('@import "@shift-css/core";');
 	lines.push('');
 
-	// Custom styles section
+	lines.push('/* Your brand colors: every palette is generated from these hues */');
+	lines.push(':root {');
+	for (const [name, hue] of Object.entries(hues)) lines.push(`  --shift-hue-${name}: ${hue};`);
+	lines.push('}');
+	lines.push('');
+
 	lines.push('/* Your custom styles below */');
 	lines.push('');
 

@@ -21,7 +21,7 @@ import {
 // FILES AND TAGS
 // =============================================================================
 
-/** How a file renders attribute values: React drops true, Vue writes "false", Astro omits false. */
+/** The markup syntax a file uses */
 export type Framework = 'react' | 'vue' | 'astro' | 'html';
 
 export function frameworkOf(file: string): Framework {
@@ -399,7 +399,6 @@ export function propDefaults(name: string, script: Script): string[] | { error: 
 	return defaults;
 }
 
-/** Every value prop `name` can have, defaults included. */
 export function propValues(name: string, script: Script): Evaluation {
 	const declarations = propDeclarations(name, script);
 	if (declarations.length === 0) return fail(`no type found for "${name}"`);
@@ -760,30 +759,22 @@ export interface CheckOptions {
 	usedUnchecked?: Set<string>;
 }
 
-/** What a rendered value means for the CSS: a string, '' (present, no value), or ABSENT. */
 function rendered(
 	value: string,
 	attribute: string,
 	framework: Framework
 ): { value: string } | { error: string } {
 	if (value === TRUE) {
-		if (framework === 'react') {
-			return fail(
-				`React doesn't render ${attribute}={true}; write ${attribute}="" (or cond ? '' : undefined)`
-			);
-		}
-		return { value: '' }; // Astro writes a bare attribute, Vue writes "true": both match [s-x]
+		const how =
+			framework === 'react' ? "React doesn't render it" : `it renders ${attribute}="true"`;
+		return fail(`${attribute}={true}: ${how}; write ${attribute}="" (or cond ? '' : undefined)`);
 	}
 	if (value === FALSE) {
-		if (framework === 'react') {
-			return fail(`React doesn't render ${attribute}={false} and warns; use undefined`);
-		}
-		if (framework === 'vue') {
-			return fail(
-				`Vue renders ${attribute}="false", which still matches [${attribute}]; use undefined`
-			);
-		}
-		return { value: ABSENT };
+		const how =
+			framework === 'react'
+				? "React doesn't render it and warns"
+				: `it renders ${attribute}="false", which still matches [${attribute}]`;
+		return fail(`${attribute}={false}: ${how}; use undefined`);
 	}
 	return { value };
 }
@@ -878,6 +869,31 @@ export function tagProblems(
 				const prefix = bound ? `can be ${showValue(item)}: ` : '';
 				problems.push(`${tag.where}: ${prefix}${problem}${context}`);
 			}
+		}
+	}
+	// [s-badge][s-pill] styles s-pill only next to s-badge
+	const present = new Set(attributes.map((attribute) => attribute.name));
+	for (const attribute of attributes) {
+		if (!attribute.name.startsWith('s-') || attribute.expression !== undefined) continue;
+		const value = attribute.literal ?? '';
+		const keys =
+			value === ''
+				? [attribute.name]
+				: [value, ...value.split(/\s+/)].map((part) => `${attribute.name}=${part}`);
+		const key = keys.find((item) => scope.standalone.has(item) || scope.companions.has(item));
+		if (!key || scope.standalone.has(key)) continue;
+		const needed = [...(scope.companions.get(key) ?? [])];
+		if (!needed.some((names) => names.split(' ').every((name) => present.has(name)))) {
+			problems.push(
+				`${tag.where}: ${key.replace(/=(.*)/, '="$1"')} is only styled together with ${needed
+					.map((names) =>
+						names
+							.split(' ')
+							.map((name) => `[${name}]`)
+							.join('')
+					)
+					.join(' or ')}${context}`
+			);
 		}
 	}
 	return problems;

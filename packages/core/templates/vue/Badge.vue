@@ -24,7 +24,7 @@ withDefaults(defineProps<BadgeProps>(), {
 </script>
 
 <template>
-	<span :s-badge="variant" :s-size="size" :s-pill="pill ? '' : undefined">
+	<span :s-badge="variant === 'default' ? '' : variant" :s-size="size" :s-pill="pill ? '' : undefined">
 		<slot />
 	</span>
 </template>

@@ -15,8 +15,10 @@ export const valid: HTMLAttributes = {
 	's-surface': 'floating',
 	's-hide-on': 'sm lg',
 	's-block': '',
-	's-loading': true,
 };
+
+// @ts-expect-error Vue renders true as s-loading="true", which misses [s-x=""] rules
+export const presenceTrue: HTMLAttributes = { 's-loading': true };
 
 // @ts-expect-error Vue renders false as s-block="false", which [s-block] still matches
 export const presenceFalse: HTMLAttributes = { 's-block': false };

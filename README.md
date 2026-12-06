@@ -137,7 +137,7 @@ All framework styles live in `@layer`, ensuring your CSS always wins:
 
 /* Your styles automatically override without !important */
 [s-btn] {
-  border-radius: 9999px; /* This just works */
+  text-transform: uppercase;
 }
 ```
 
@@ -297,9 +297,9 @@ Fine-tune specific colors or semantic mappings:
 Components expose internal custom properties:
 
 ```css
-/* Global button customization (framework styles are in layers, so this wins) */
+/* Pill buttons everywhere (button groups keep their joined inner corners) */
 [s-btn] {
-  border-radius: var(--s-radius-full);
+  --_btn-radius: var(--s-radius-full);
 }
 
 /* Specific variant */

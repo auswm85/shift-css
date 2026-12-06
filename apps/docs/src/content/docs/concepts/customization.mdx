@@ -78,8 +78,12 @@ html {
 
   /* Or go sharp */
   --s-radius-sm: 0;
+  --s-radius-base: 0;
   --s-radius-md: 0;
   --s-radius-lg: 0;
+  --s-radius-xl: 0;
+  --s-radius-2xl: 0;
+  --s-radius-3xl: 0;
   --s-radius-full: 0;
 }
 ```
@@ -91,7 +95,7 @@ Components use internal custom properties (prefixed with `--_`):
 ```css
 /* Customize buttons globally */
 [s-btn] {
-  border-radius: var(--s-radius-full);  /* Pill buttons */
+  --_btn-radius: var(--s-radius-full);  /* Pill buttons */
 }
 
 /* Or scope to a container */

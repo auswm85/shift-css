@@ -21,11 +21,14 @@ import {
 	ATTRIBUTE_SELECTOR,
 	allValues,
 	api,
+	componentCss,
 	components,
 	nestedFolders,
 	parseCss,
 	parseCssSources,
+	sharedCss,
 	srcCss,
+	unescapeAttribute,
 	utils,
 	valueProblem,
 } from './consistency/css.ts';
@@ -66,6 +69,7 @@ import {
 	propValues,
 	type Script,
 	scriptOf,
+	splitTopLevel,
 	type Tag,
 	tagProblems,
 } from './consistency/markup.ts';
@@ -81,13 +85,16 @@ import {
 } from './consistency/registry.ts';
 import {
 	ABSENT,
+	attributeAliases,
 	attributesDts,
 	declaredTypes,
 	FALSE,
 	isMarker,
 	parseShiftAttributes,
+	resolveUnion,
 	showValue,
 	TRUE,
+	typeAliases,
 } from './consistency/typing.ts';
 
 // =============================================================================
@@ -152,7 +159,6 @@ const level = variant ?? 'accent';`;
 		const result = classesIn(code, script);
 		return result.error ? result : [...new Set(result.names)].sort();
 	};
-	// The default replaces "absent"
 	expect(values('variant')).toEqual(['accent', 'primary']);
 	expect(values("variant === 'accent' ? variant ?? 'primary' : undefined")).toEqual([
 		ABSENT,
@@ -161,7 +167,6 @@ const level = variant ?? 'accent';`;
 	expect(values("variant !== 'accent' ? variant : 'accent'")).toEqual(['accent', 'primary']);
 	expect(values("variant ?? 'x' ? 'primary' : 'accent'")).toEqual(['accent', 'primary']);
 	expect(values('level')).toEqual(['accent', 'primary']);
-	// Booleans: || keeps the truthy side, && the falsy one
 	expect(values('loading')).toEqual([ABSENT, FALSE, TRUE].sort());
 	expect(values('loading || undefined')).toEqual([ABSENT, TRUE].sort());
 	expect(values("loading ? '' : undefined")).toEqual(['', ABSENT].sort());
@@ -191,7 +196,7 @@ withDefaults(defineProps<Props>(), { variant: 'accent', block: false });
 	expect(propDefaults('variant', vue)).toEqual(["'accent'"]);
 	expect(propValues('variant', vue)).toEqual({ values: ['primary', 'accent'] });
 
-	// true/false: React drops both, Vue renders false as "false", Astro handles both
+	// true/false: React drops both; Vue and Astro render them as "true"/"false" strings
 	const scope = parseCssSources([{ file: 'x.css', source: '[s-block] {}' }]);
 	const problemsIn = (markup: string, file: string) =>
 		findTags(prepare(markup, file), file).flatMap((tag) =>
@@ -204,8 +209,12 @@ withDefaults(defineProps<Props>(), { variant: 'accent', block: false });
 	).toEqual([]);
 	expect(problemsIn('<b s-block>x</b>', 'x.astro')).toEqual([]);
 	expect(problemsIn('<b :s-block="false">x</b>', 'x.vue')).toHaveLength(1);
+	expect(problemsIn('<b :s-block="true">x</b>', 'x.vue')).toHaveLength(1);
+	expect(problemsIn('<b s-block>x</b>', 'x.vue')).toEqual([]);
+	expect(problemsIn('<b s-block={true}>x</b>', 'x.astro')).toHaveLength(1);
+	expect(problemsIn('<b s-block={false}>x</b>', 'x.astro')).toHaveLength(1);
+	expect(problemsIn("<b s-block={on ? '' : undefined}>x</b>", 'x.astro')).toEqual([]);
 
-	// @function parameters are local to the function
 	const functions = parseCssSources([
 		{
 			file: 'f.css',
@@ -237,7 +246,6 @@ const baseModules = [
 	...buildScript.matchAll(/\{\s*name:\s*'([\w-]+)',\s*path:\s*'([\w/.-]+)'\s*\}/g),
 ].map((match) => ({ name: match[1] as string, path: match[2] as string }));
 
-/** Files `bun run build` writes, relative to the package */
 const buildOutputs = new Set([
 	'dist/shift.css',
 	'dist/shift.min.css',
@@ -285,6 +293,34 @@ describe('package.json', () => {
 				.filter((key) => !(key in expected))
 				.map((key) => `exports["${key}"] is not an entry point the package has; remove it`),
 		];
+		expect(problems).toEqual([]);
+	});
+
+	test('every dist file puts its rules in the layer index.css gives them', () => {
+		// @import "@shift-css/core/components/button" must lose to user CSS, as the full bundle does
+		const dist = join(CORE, 'dist');
+		expect(existsSync(dist), 'run bun run build first').toBe(true);
+		const order = `@layer ${LAYERS.join(', ')};`;
+		const layerOf = (path: string) =>
+			read(join(SRC, 'index.css')).match(
+				new RegExp(`@import\\s+"\\./${path.replace('.', '\\.')}"\\s+layer\\(([\\w.]+)\\)`)
+			)?.[1];
+		const problems: string[] = [];
+		for (const [source, built] of [
+			['base/reset.css', 'reset.css'],
+			['tokens/tokens.css', 'tokens.css'],
+			...components.map((name) => [`components/${name}.css`, `components/${name}.css`]),
+			...utils.map((name) => [`utils/${name}.css`, `utils/${name}.css`]),
+		] as [string, string][]) {
+			const layer = layerOf(source);
+			const code = existsSync(join(dist, built)) ? read(join(dist, built)) : '';
+			if (!layer) problems.push(`src/index.css doesn't import ${source} into a layer`);
+			else if (!code.startsWith(`${order}\n\n@layer ${layer} {`)) {
+				problems.push(
+					`dist/${built}: should declare the layer order, then put its rules in @layer ${layer}`
+				);
+			}
+		}
 		expect(problems).toEqual([]);
 	});
 
@@ -373,7 +409,6 @@ test('the CSS only reads custom properties it defines (or gives a fallback)', ()
 	expect(undefinedUses).toEqual([]);
 });
 
-/** Custom properties the docs site itself defines (its theme, its pages) */
 const siteProperties = parseCss(
 	walk(DOCS).filter((file) => /\.(css|astro)$/.test(file) && isSiteCode(file))
 ).properties;
@@ -433,7 +468,6 @@ test('docs set private properties (--_btn-bg) only where their component reads t
 			if (tag) {
 				selector = tag.attributes.map((attribute) => attribute.name).join(' ');
 			} else {
-				// The selector of the rule this declaration is in
 				let depth = 0;
 				let open = -1;
 				for (let i = match.index - 1; i >= 0; i--) {
@@ -659,6 +693,29 @@ describe('registry/registry.json', () => {
 		expect(problems).toEqual([]);
 	});
 
+	test("components don't style a utility's attribute on every element", () => {
+		// select.css styling a bare [s-select] would turn <p s-select="none"> into a select box
+		const shared = [...parseCss(sharedCss).standalone];
+		const isUtility = (attribute: string) =>
+			shared.some((key) => key === attribute || key.startsWith(`${attribute}=`));
+		const problems: string[] = [];
+		for (const name of components) {
+			const own = parseCss([componentCss(name)]);
+			for (const [attribute, values] of own.attributes) {
+				if (!isUtility(attribute)) continue;
+				for (const [value, elements] of values.elements) {
+					const key = value === '' ? attribute : `${attribute}=${value}`;
+					if (own.standalone.has(key) && elements.has('*')) {
+						problems.push(
+							`components/${name}.css: [${key.replace(/=(.*)/, '="$1"')}] on its own also matches the ${attribute} utility; qualify it with an element or another attribute`
+						);
+					}
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
 	test('listed attributes match the ones each component CSS uses', () => {
 		const problems: string[] = [];
 		const cssOf = (entry: RegistryEntry) => parseCss([join(SRC, entry.files.css)]).attributes;
@@ -852,11 +909,81 @@ const templateOf = (component: string, framework: string) => {
 	return path ? templateDocs.find((doc) => doc.file === join(CORE, path)) : undefined;
 };
 
+function declaredProps(code: string): Map<string, string> {
+	const props = new Map<string, string>();
+	const start = code.search(/interface\s+\w*Props\b[^{]*\{/);
+	if (start === -1) return props;
+	const open = code.indexOf('{', start);
+	let depth = 0;
+	let end = open;
+	for (; end < code.length; end++) {
+		if (code[end] === '{') depth++;
+		else if (code[end] === '}' && --depth === 0) break;
+	}
+	const body = code.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, '');
+	for (const member of splitTopLevel(body, ';').flatMap((part) =>
+		part.split(/\n(?=\s*['"]?[\w-]+['"]?\??\s*:)/)
+	)) {
+		const match = member.trim().match(/^['"]?([\w-]+)['"]?\??\s*:\s*([\s\S]+)$/);
+		if (match) props.set(match[1] as string, (match[2] as string).trim());
+	}
+	return props;
+}
+
+/**
+ * For each attribute (s-x) and attribute value (s-x=v) in a component's CSS: whether some
+ * selector styles the element carrying it (a subject), and which attributes the styled
+ * element carries when it only sets context ([s-menu="end"] > [s-menu-items]).
+ */
+function selectorRoles(css: string) {
+	const subjects = new Set<string>();
+	const contexts = new Map<string, Set<string>>();
+	const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+	const attributesIn = (compound: string) =>
+		[...compound.matchAll(/\[(s-(?:[a-z0-9-]|\\:)+)(?:="([^"]*)")?\]/g)].map((match) => ({
+			name: unescapeAttribute(match[1] as string),
+			key:
+				match[2] === undefined
+					? unescapeAttribute(match[1] as string)
+					: `${unescapeAttribute(match[1] as string)}=${match[2]}`,
+		}));
+	for (const match of text.matchAll(/([^{};]+)\{/g)) {
+		const prelude = (match[1] as string).trim();
+		if (prelude.startsWith('@')) continue;
+		// Blank (…) so :not([s-x]) and :is(a, b) don't split or count
+		let blanked = '';
+		let depth = 0;
+		for (const char of prelude) {
+			if (char === '(') depth++;
+			blanked += depth > 0 ? ' ' : char;
+			if (char === ')') depth--;
+		}
+		for (const selector of blanked.split(',')) {
+			const compounds = selector
+				.trim()
+				.split(/\s*[>+~]\s*|\s+/)
+				.filter(Boolean);
+			const subject = compounds.at(-1) ?? '';
+			compounds.forEach((compound, index) => {
+				for (const { key } of attributesIn(compound)) {
+					if (index === compounds.length - 1) {
+						subjects.add(key);
+					} else {
+						const set = contexts.get(key) ?? new Set<string>();
+						for (const { name } of attributesIn(subject)) set.add(name);
+						contexts.set(key, set);
+					}
+				}
+			});
+		}
+	}
+	return { subjects, contexts };
+}
+
 describe('templates', () => {
 	test('only use attributes, values and classes their component styles', () => {
-		// Checked against the template's own component CSS, its registryDependencies and the
-		// shared CSS. A size only button.css defines does not pass for a modal. true/false are
-		// checked the way each framework renders them.
+		// Scoped to the component's own CSS and its registryDependencies: a size only button.css
+		// defines fails in a modal
 		const problems: string[] = [];
 		for (const component of Object.keys(templates)) {
 			const entry = entries[component];
@@ -877,8 +1004,73 @@ describe('templates', () => {
 		expect(problems).toEqual([]);
 	});
 
+	test("always render their component's main attribute, so the base styles apply", () => {
+		// <Card> with no props must still render s-card: s-card={variant} renders nothing when
+		// variant is unset. Write s-card={variant ?? ''}.
+		const problems: string[] = [];
+		for (const component of Object.keys(templates)) {
+			const main = entries[component]?.attributes[0];
+			if (!main) continue;
+			const freeText = parseCss([componentCss(component)]).freeText.has(main);
+			for (const framework of ['astro', 'react', 'vue']) {
+				const doc = templateOf(component, framework);
+				if (!doc) continue;
+				const tags = codeTags(doc).filter((tag) =>
+					tag.attributes.some((attribute) => attribute.name === main)
+				);
+				if (tags.length === 0) problems.push(`${rel(doc.file)}: never renders ${main}`);
+				for (const tag of tags) {
+					const attribute = tag.attributes.find((item) => item.name === main);
+					if (attribute?.expression === undefined) continue;
+					const result = expressionValues(attribute.expression, doc.script, doc.source);
+					if ('error' in result) {
+						if (!freeText)
+							problems.push(`${tag.where}: can't tell whether ${main} is always rendered`);
+						continue;
+					}
+					if (result.values.some((value) => value === ABSENT || value === FALSE)) {
+						problems.push(
+							`${tag.where}: ${main}={${attribute.expression.trim()}} can render nothing, so the element loses its ${component} styles; give it a fallback ('')`
+						);
+					}
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	test('render the elements a value needs, when the CSS styles it only through them', () => {
+		// [s-menu="end"] > [s-menu-items] only does something if the template renders
+		// [s-menu-items] inside; otherwise position="end" has no effect.
+		const problems: string[] = [];
+		for (const component of Object.keys(templates)) {
+			const entry = entries[component];
+			if (!entry) continue;
+			const { subjects, contexts } = selectorRoles(read(join(SRC, entry.files.css)));
+			for (const framework of ['astro', 'react', 'vue']) {
+				const doc = templateOf(component, framework);
+				if (!doc) continue;
+				const tags = codeTags(doc);
+				const rendered = new Set(tags.flatMap((tag) => tag.attributes.map((item) => item.name)));
+				for (const [attribute, values] of valuesByAttribute(doc, true)) {
+					for (const value of values) {
+						const key = value === '' ? attribute : `${attribute}=${value}`;
+						const needs = contexts.get(key);
+						if (subjects.has(key) || !needs) continue;
+						if (![...needs].some((name) => rendered.has(name))) {
+							problems.push(
+								`${rel(doc.file)}: ${key.replace(/=(.*)/, '="$1"')} is only styled through ${[...needs].map((name) => `[${name}]`).join(' or ')}, which the template doesn't render`
+							);
+						}
+					}
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
 	/** The string values each s-* attribute can take in a template (not in its JSDoc examples) */
-	const valuesByAttribute = (doc: Document) => {
+	const valuesByAttribute = (doc: Document, withPresence = false) => {
 		const found = new Map<string, Set<string>>();
 		for (const tag of codeTags(doc)) {
 			for (const attribute of tag.attributes) {
@@ -889,7 +1081,10 @@ describe('templates', () => {
 						: { values: [attribute.literal ?? ''] };
 				if ('error' in values) continue; // reported above
 				const set = found.get(attribute.name) ?? new Set<string>();
-				for (const value of values.values) if (!isMarker(value) && value !== '') set.add(value);
+				for (const value of values.values) {
+					if (value === TRUE || (withPresence && value === '')) set.add('');
+					else if (!isMarker(value) && value !== '') set.add(value);
+				}
 				found.set(attribute.name, set);
 			}
 		}
@@ -935,8 +1130,62 @@ describe('templates', () => {
 		expect([...new Set(problems)]).toEqual([]);
 	});
 
+	test('declare the same props, with the same types, in every framework', () => {
+		// Framework-native props and HTML attributes pass through everywhere, so they're skipped
+		const NATIVE = new Set([
+			...['class', 'as', 'modelValue', 'children'],
+			...['id', 'name', 'value', 'type', 'disabled', 'required', 'placeholder', 'open', 'title'],
+			...['href', 'rows', 'autocomplete', 'readonly', 'ariaLabel', 'ariaLabelledby'],
+			...['aria-label', 'aria-labelledby'],
+		]);
+		const normalize = (type: string, code: string) => {
+			const union = resolveUnion(type, new Map([...attributeAliases, ...typeAliases(code)]));
+			if (!union.free && union.lists.length === 0 && union.unresolved.length === 0) {
+				return [...union.values, ...union.markers].sort().join(' | ');
+			}
+			return type
+				.replace(/\bReactNode\b/g, 'string')
+				.replace(/\s+/g, ' ')
+				.replace(/^\| /, '')
+				.trim();
+		};
+		const problems: string[] = [];
+		for (const component of Object.keys(templates)) {
+			const declared = ['astro', 'react', 'vue'].flatMap((framework) => {
+				const doc = templateOf(component, framework);
+				return doc
+					? [{ file: rel(doc.file), code: doc.script.code, props: declaredProps(doc.script.code) }]
+					: [];
+			});
+			const names = new Set(declared.flatMap(({ props }) => [...props.keys()]));
+			for (const name of names) {
+				if (NATIVE.has(name)) continue;
+				const types = declared.map(({ file, code, props }) => ({
+					file,
+					code,
+					type: props.get(name),
+				}));
+				for (const { file, type } of types) {
+					if (type === undefined) {
+						problems.push(
+							`${file}: has no ${name} prop, which the other ${component} templates have`
+						);
+					}
+				}
+				const distinct = new Set(
+					types.flatMap(({ type, code }) => (type ? [normalize(type, code)] : []))
+				);
+				if (distinct.size > 1) {
+					problems.push(
+						`${component}: ${name} has different types: ${types.map(({ file, type }) => `${file.split('/').at(-1)}: ${type}`).join('; ')}`
+					);
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
 	test('use the same prop names, values and defaults for s-* attributes in every framework', () => {
-		// <Surface variant="raised"> must work whichever framework's template was installed
 		const problems: string[] = [];
 		for (const component of Object.keys(templates)) {
 			const byFramework = ['astro', 'react', 'vue']
@@ -1143,7 +1392,12 @@ describe('docs, READMEs, fixtures and CLI', () => {
 					problems.push(`${where(match.index)}: ${match[0]} is a selector these checks can't read`);
 					continue;
 				}
-				check(parts[1] as string, parts[3] ?? parts[4] ?? parts[5], match.index, match[0]);
+				check(
+					unescapeAttribute(parts[1] as string),
+					parts[3] ?? parts[4] ?? parts[5],
+					match.index,
+					match[0]
+				);
 			}
 			// s-x="v" outside a tag: prose, tables, console output
 			for (const match of text.matchAll(
@@ -1247,6 +1501,11 @@ describe('docs, READMEs, fixtures and CLI', () => {
 				else if (allValues(styled).has(value)) {
 					problems.push(
 						`DEFAULT_VALUES: ${attribute}="${value}" has its own selector now; remove it`
+					);
+				} else if (styled.emptyOnly) {
+					// [s-badge=""] rules: "default" misses them, so it isn't the same as bare
+					problems.push(
+						`DEFAULT_VALUES: [${attribute}=""] rules don't match ${attribute}="${value}"; render ${attribute}="" for the default instead`
 					);
 				}
 			}

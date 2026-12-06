@@ -20,7 +20,7 @@ if (!existsSync(minified)) {
 }
 
 const content = readFileSync(minified);
-// Default level (6) matches `gzip -c`, which the CI check used before this script
+// Default level (6), the same as `gzip -c`
 const gzipBytes = gzipSync(content).length;
 const kb = (bytes: number) => (bytes / 1024).toFixed(2);
 

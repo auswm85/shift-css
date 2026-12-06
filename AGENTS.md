@@ -75,6 +75,10 @@ attribute, and templates/docs that list variants. Removing one means the same in
   need dark text (`--s-warning-950` on `--s-warning-500`).
 - TypeScript: tabs, single quotes, ES5 trailing commas, no `any`. JSON: 2 spaces. Biome does not
   lint CSS. `bun run lint:fix` formats.
+- Comments: only where the code can't say it, e.g. a non-obvious reason, constraint or browser
+  quirk. Don't restate what the code or a name already says, narrate history ("used to",
+  "fixed", "renamed"), or mention reviews and issues; that belongs in commits and PRs. Keep
+  JSDoc on template props and public types short: it shows in editor tooltips.
 
 ## Gotchas
 
@@ -94,11 +98,12 @@ attribute, and templates/docs that list variants. Removing one means the same in
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
   omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in
   `tests/consistency/lists.ts`.
-- **true and false render differently per framework**: React drops both on attributes it doesn't
-  know, so `<button s-block>` and `s-block={true}` render nothing; write `s-block=""` or
-  `s-block={full ? '' : undefined}`. Vue renders `false` as `s-block="false"`, which `[s-block]`
-  still matches. Astro handles both. The React and Vue types reject these, and the consistency
-  test checks templates and docs code fences (` ```tsx `, ` ```vue `) the same way.
+- **Never bind `true` or `false` to an `s-*` attribute**: React drops both on attributes it
+  doesn't know, so `<button s-btn s-block>` in JSX renders no `s-block`. Vue and Astro write
+  `s-block="true"` and `s-block="false"`: `[s-block]` still matches `"false"`, and `"true"`
+  misses `[s-badge=""]`-style rules. Write `s-block=""`, or `s-block={full ? '' : undefined}`. The React
+  and Vue types reject booleans, and the consistency test checks templates and docs code fences
+  (` ```tsx `, ` ```vue `) the same way.
 - **Types are easy to break silently**: an augmentation that doesn't merge, or a typo in a
   `.d.ts`, raises no error by default. `bun run typecheck` compiles `types/` with
   `tsconfig.types.json` (`skipLibCheck: false`) and the probes `tests/types.probe.tsx` (React)

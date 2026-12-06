@@ -93,7 +93,6 @@ export function resolveUnion(
 	return union;
 }
 
-/** `type X = …;` declarations in `code` */
 export const typeAliases = (code: string) =>
 	new Map(
 		[...stripTsComments(code).matchAll(/(?:export\s+)?type\s+(\w+)\s*=([^;]+);/g)].map(
@@ -105,7 +104,6 @@ export const attributesDtsPath = join(CORE, 'types/attributes.d.ts');
 export const attributesDts = read(attributesDtsPath);
 export const attributeAliases = typeAliases(attributesDts);
 
-/** Names attributes.d.ts exports */
 export const declaredTypes = [
 	...stripTsComments(attributesDts).matchAll(/export\s+(?:type|interface)\s+(\w+)/g),
 ].map((match) => match[1] as string);

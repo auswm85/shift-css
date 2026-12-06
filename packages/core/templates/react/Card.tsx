@@ -18,7 +18,7 @@ export const Card = forwardRef<HTMLElement, CardProps>(
 		return (
 			<article
 				ref={ref}
-				s-card={variant}
+				s-card={variant ?? ''}
 				s-surface={surface}
 				s-size={size}
 				s-interactive={interactive ? '' : undefined}

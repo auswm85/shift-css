@@ -13,7 +13,6 @@ const core = join(import.meta.dir, '../../core');
 const exportKeys = Object.keys(
 	JSON.parse(readFileSync(join(core, 'package.json'), 'utf-8')).exports as Record<string, unknown>
 );
-/** The layer order @shift-css/core declares */
 const coreLayers = readFileSync(join(core, 'src/index.css'), 'utf-8')
 	.match(/@layer\s+([^;{]+);/)?.[1]
 	?.split(',')
@@ -29,6 +28,39 @@ const parse = (css: string) => ({
 	commented: [...css.matchAll(/\/\*\s*(@import[^*]*?;)\s*\*\//g)].map(
 		(match) => match[1] as string
 	),
+});
+
+/** Top-level statements: `@x …;`, `@x … { … }` and rules like `:root { … }` */
+function statements(code: string): string[] {
+	const found: string[] = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < code.length; i++) {
+		const char = code[i];
+		if (char === '{') depth++;
+		else if (char === '}') depth--;
+		if ((char === ';' && depth === 0) || (char === '}' && depth === 0)) {
+			found.push(code.slice(start, i + 1).trim());
+			start = i + 1;
+		}
+	}
+	return found.filter(Boolean);
+}
+
+/** @import lines that browsers ignore: any after a statement other than @import or @layer x, y; */
+function ignoredImports(code: string): string[] {
+	const all = statements(code);
+	const firstOther = all.findIndex((statement) => !/^@(import|layer)\b[^{]*;$/.test(statement));
+	if (firstOther === -1) return [];
+	return all.slice(firstOther).filter((statement) => statement.startsWith('@import'));
+}
+
+test('the import-order check sees every kind of statement', () => {
+	expect(ignoredImports('@layer a, b;\n@import "x";\n:root { color: red; }')).toEqual([]);
+	expect(ignoredImports(':root { color: red; }\n@import "x";')).toEqual(['@import "x";']);
+	expect(ignoredImports('@media print { a { b: c; } }\n@import "x";')).toEqual(['@import "x";']);
+	expect(ignoredImports('@layer a { }\n@import "x";')).toEqual(['@import "x";']);
+	expect(ignoredImports('@charset "utf-8";\n@import "x";')).toEqual(['@import "x";']);
 });
 
 describe.each(['greenfield', 'hybrid'] as const)('%s stylesheet', (mode) => {
@@ -59,15 +91,24 @@ describe.each(['greenfield', 'hybrid'] as const)('%s stylesheet', (mode) => {
 	test('keeps every @import before other rules, even after uncommenting', () => {
 		// @import after any rule but @layer statements is ignored by browsers
 		const uncommented = parse(css.replace(/\/\*\s*(@import[^*]*?;)\s*\*\//g, '$1')).code;
-		const statements = uncommented.match(/@[a-z]+[^;{]*[;{]/g) ?? [];
-		const firstOther = statements.findIndex(
-			(statement) => !/^@(import|layer)[^{]*;$/.test(statement)
+		expect(statements(uncommented).some((statement) => statement.startsWith('@import'))).toBe(true);
+		expect(ignoredImports(uncommented)).toEqual([]);
+		// A user's styles go after the imports, where the comment says
+		expect(ignoredImports(`${uncommented}\n:root { color: red; }`)).toEqual([]);
+	});
+
+	test('sets the hues init asked for, with the names core reads', () => {
+		const core = readFileSync(join(import.meta.dir, '../../core/src/tokens/tokens.css'), 'utf-8');
+		const hues = { primary: 320, secondary: 10, accent: 90, neutral: 320 };
+		const set = [
+			...generateStylesheet(mode, [], 'shift.css', hues).matchAll(
+				/(--shift-hue-[\w-]+):\s*(\d+);/g
+			),
+		].map((match) => [match[1], Number(match[2])]);
+		expect(Object.fromEntries(set)).toEqual(
+			Object.fromEntries(Object.entries(hues).map(([name, hue]) => [`--shift-hue-${name}`, hue]))
 		);
-		const lastImport = statements
-			.map((statement) => statement.startsWith('@import'))
-			.lastIndexOf(true);
-		expect(firstOther === -1 || lastImport < firstOther).toBe(true);
-		expect(uncommented).not.toMatch(/@layer\s+[\w.-]+\s*\{/);
+		for (const [name] of set) expect(core).toContain(`${name}:`);
 	});
 
 	if (mode === 'hybrid') {

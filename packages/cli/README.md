@@ -139,6 +139,14 @@ Configuration file storing your project settings:
 
 @import "@shift-css/core";
 
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
+}
+
 /* Your custom styles below */
 ```
 
@@ -164,6 +172,14 @@ Configuration file storing your project settings:
 /* @import "./bootstrap.min.css" layer(legacy); */
 
 @import "@shift-css/core";
+
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
+}
 
 /* Your custom styles below */
 ```

@@ -111,5 +111,6 @@ const EMPTY = {
 	exact: new Set<string>(),
 	tokens: new Set<string>(),
 	bare: false,
+	emptyOnly: false,
 	elements: new Map(),
 };

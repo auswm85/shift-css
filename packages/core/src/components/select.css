@@ -19,13 +19,13 @@
    ============================================================================= */
 
 @supports (appearance: base-select) {
-  [s-select],
-  [s-select]::picker(select) {
+  select[s-select],
+  select[s-select]::picker(select) {
     appearance: base-select;
   }
 
   /* Select button (closed state) */
-  :where([s-select]) {
+  :where(select[s-select]) {
     --_select-bg: var(--s-surface-base);
     --_select-border: var(--s-border-default);
     --_select-text: var(--s-text-primary);
@@ -82,12 +82,12 @@
      PICKER ICON - Arrow with rotation animation
      ============================================================================= */
 
-  [s-select]::picker-icon {
+  select[s-select]::picker-icon {
     color: var(--s-text-tertiary);
     transition: rotate var(--s-duration-200) var(--s-ease-out);
   }
 
-  [s-select]:open::picker-icon {
+  select[s-select]:open::picker-icon {
     rotate: 180deg;
   }
 
@@ -95,7 +95,7 @@
      DROPDOWN PICKER - The options popover
      ============================================================================= */
 
-  [s-select]::picker(select) {
+  select[s-select]::picker(select) {
     background: var(--s-surface-base);
     border: 2px solid var(--s-border-default);
     border-radius: var(--s-radius-md);
@@ -113,7 +113,7 @@
      OPTIONS - Individual option styling
      ============================================================================= */
 
-  [s-select] option {
+  select[s-select] option {
     display: flex;
     align-items: center;
     gap: var(--s-space-2);
@@ -139,13 +139,13 @@
      CHECKMARK - Selected indicator
      ============================================================================= */
 
-  [s-select] option::checkmark {
+  select[s-select] option::checkmark {
     order: 1;
     margin-left: auto;
     opacity: 0;
   }
 
-  [s-select] option:checked::checkmark {
+  select[s-select] option:checked::checkmark {
     opacity: 1;
   }
 
@@ -153,13 +153,13 @@
      SIZE VARIANTS
      ============================================================================= */
 
-  [s-select][s-size="sm"] {
+  select[s-select][s-size="sm"] {
     padding: var(--s-space-1) var(--s-space-2);
     font-size: var(--s-text-xs);
     min-width: 8rem;
   }
 
-  [s-select][s-size="lg"] {
+  select[s-select][s-size="lg"] {
     padding: var(--s-space-3) var(--s-space-4);
     font-size: var(--s-text-base);
     min-width: 12rem;
@@ -170,20 +170,20 @@
      ============================================================================= */
 
   @container surface style(--_surface-depth: 1) {
-    :where([s-select]) {
+    :where(select[s-select]) {
       --_select-bg: var(--s-surface-sunken);
     }
   }
 
   @container surface style(--_surface-depth: 2) {
-    :where([s-select]) {
+    :where(select[s-select]) {
       --_select-bg: var(--s-surface-sunken);
       --_select-border: var(--s-border-strong);
     }
   }
 
   @container surface style(--_surface-depth: -1) {
-    :where([s-select]) {
+    :where(select[s-select]) {
       --_select-bg: var(--s-surface-raised);
       --_select-border: var(--s-border-muted);
     }
@@ -196,7 +196,7 @@
    ============================================================================= */
 
 @supports not (appearance: base-select) {
-  [s-select] {
+  select[s-select] {
     appearance: none;
     display: block;
     width: 100%;

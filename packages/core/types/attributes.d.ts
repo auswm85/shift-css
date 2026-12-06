@@ -20,9 +20,8 @@ export type ShiftButtonVariant =
 	| 'success'
 	| 'warning';
 
-/** Badge variants */
+/** Badge variants (a bare s-badge is the neutral default) */
 export type ShiftBadgeVariant =
-	| 'default'
 	| 'primary'
 	| 'secondary'
 	| 'accent'

@@ -24,7 +24,13 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
 	({ variant = 'default', size, pill = false, children, ...rest }, ref) => {
 		return (
-			<span ref={ref} s-badge={variant} s-size={size} s-pill={pill ? '' : undefined} {...rest}>
+			<span
+				ref={ref}
+				s-badge={variant === 'default' ? '' : variant}
+				s-size={size}
+				s-pill={pill ? '' : undefined}
+				{...rest}
+			>
 				{children}
 			</span>
 		);

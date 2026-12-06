@@ -12,7 +12,6 @@ export const REPO = join(CORE, '../..');
 export const SRC = join(CORE, 'src');
 export const DOCS = join(REPO, 'apps/docs/src');
 
-/** Every file this suite reads */
 export const filesRead = new Set<string>();
 
 export function read(path: string): string {
@@ -109,6 +108,5 @@ export function skipBraces(source: string, start: number): number {
 	return source.length;
 }
 
-/** 1-based line number of `offset` in `source`. */
 export const lineAt = (source: string, offset: number) =>
 	source.slice(0, offset).split('\n').length;

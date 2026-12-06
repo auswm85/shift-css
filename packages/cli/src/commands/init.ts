@@ -81,8 +81,15 @@ export async function initCommand(): Promise<void> {
 		}
 	}
 
+	const hues = {
+		primary: primaryHue,
+		secondary: DEFAULT_CONFIG.hues.secondary,
+		accent: DEFAULT_CONFIG.hues.accent,
+		neutral: primaryHue,
+	};
+
 	// Step 5: Preview what will be created
-	const stylesheetContent = generateStylesheet(mode, detectedFrameworks, stylesheetPath);
+	const stylesheetContent = generateStylesheet(mode, detectedFrameworks, stylesheetPath, hues);
 	showStylesheetPreview(stylesheetContent);
 
 	// Step 6: Confirm and create files
@@ -96,12 +103,7 @@ export async function initCommand(): Promise<void> {
 	// Create config
 	const config = generateConfig({
 		mode,
-		hues: {
-			primary: primaryHue,
-			secondary: DEFAULT_CONFIG.hues.secondary,
-			accent: DEFAULT_CONFIG.hues.accent,
-			neutral: primaryHue, // Match neutral to primary for cohesion
-		},
+		hues,
 		paths: {
 			stylesheet: stylesheetPath,
 		},

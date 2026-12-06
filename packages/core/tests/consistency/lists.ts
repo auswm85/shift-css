@@ -8,7 +8,6 @@ export const LAYERS = ['shift.reset', 'shift.tokens', 'shift.core', 'shift.utils
 
 /** Attribute values that are the CSS default, so they need no selector of their own. */
 export const DEFAULT_VALUES: Record<string, string[]> = {
-	's-badge': ['default'],
 	's-tooltip-pos': ['top'],
 };
 
@@ -47,7 +46,13 @@ export const KNOWN_MISSING_CLASSES = [
  * entry is the exact text, e.g. `s-flex="col wrap"`.
  */
 export const COUNTER_EXAMPLES: Record<string, string[]> = {
-	'AGENTS.md': ['s-flex="col wrap"', 's-input="error"', 's-btn="info"', 's-block="false"'],
+	'AGENTS.md': [
+		's-flex="col wrap"',
+		's-input="error"',
+		's-btn="info"',
+		's-block="false"',
+		's-block="true"',
+	],
 	'apps/docs/src/content/docs/utilities/layout.mdx': ['s-flex="col wrap"'],
 };
 

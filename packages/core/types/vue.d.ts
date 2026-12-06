@@ -19,11 +19,12 @@
 import type { ShiftAttributes } from './attributes.js';
 
 /**
- * ShiftAttributes without false: Vue renders :s-block="false" as s-block="false", which
- * [s-block] still matches. Use :s-block="full ? '' : undefined" to leave it out.
+ * ShiftAttributes without true and false: Vue renders :s-block="false" as s-block="false",
+ * which [s-block] still matches, and true as s-block="true", which misses [s-x=""] rules.
+ * Use :s-block="full ? '' : undefined".
  */
 type ShiftVueAttributes = {
-	[K in keyof ShiftAttributes]?: Exclude<ShiftAttributes[K], false>;
+	[K in keyof ShiftAttributes]?: Exclude<ShiftAttributes[K], boolean>;
 };
 
 // Augment Vue's global component props

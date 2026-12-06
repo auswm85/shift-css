@@ -23,7 +23,7 @@
       },
       "dependencies": [],
       "registryDependencies": [],
-      "customizationPoints": ["--_btn-bg", "--_btn-text", "--_btn-border"],
+      "customizationPoints": ["--_btn-bg", "--_btn-text", "--_btn-border", "--_btn-radius"],
       "attributes": ["s-btn", "s-size", "s-icon", "s-block", "s-loading", "s-btn-group"]
     },
     "card": {

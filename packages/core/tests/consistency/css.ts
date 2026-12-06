@@ -14,6 +14,8 @@ export interface AttributeValues {
 	tokens: Set<string>;
 	/** A [s-flex] selector exists, so the attribute does something with no value */
 	bare: boolean;
+	/** [s-x=""]: a rule only the bare attribute (or s-x="") matches, not s-x="true" or "default" */
+	emptyOnly: boolean;
 	/**
 	 * Elements each selector requires, by value ('' for a bare [s-x]). '*' means any element:
 	 * dialog[s-modal] gives { '' => {'dialog'} }.
@@ -36,11 +38,15 @@ export interface CssApi {
 	unsupported: string[];
 	/** Custom properties declared (--x: …) or registered (@property --x) */
 	properties: Set<string>;
-	/** Every var(--x) */
 	varUses: VarUse[];
+	/** Attributes (s-x, or s-x=v for a value) that some selector styles on their own */
+	standalone: Set<string>;
+	/** The rest: the attributes each is styled together with ([s-badge][s-pill]: s-pill → "s-badge") */
+	companions: Map<string, Set<string>>;
 }
 
 export const allValues = (values: AttributeValues) => new Set([...values.exact, ...values.tokens]);
+export const unescapeAttribute = (name: string) => name.replace(/\\:/g, ':');
 
 export const ATTRIBUTE_SELECTOR =
 	/^\[(s-(?:[a-z0-9-]|\\:)+)(?:(~?)=(?:"([^"]*)"|'([^']*)'|([a-z0-9-]+)))?\]$/;
@@ -58,6 +64,46 @@ function withoutNot(css: string): string {
 		out = out.slice(0, start) + blank(out.slice(start, end + 1)) + out.slice(end + 1);
 	}
 	return out;
+}
+
+/** Which attributes each compound selector styles alone, and which only with others */
+function readCompounds(styling: string, api: CssApi): void {
+	for (const rule of styling.matchAll(/([^{};]+)\{/g)) {
+		const prelude = (rule[1] as string).trim();
+		if (prelude.startsWith('@')) continue;
+		let blanked = '';
+		let depth = 0;
+		for (const char of prelude.replace(/:(?:where|is)\(([^(),]*)\)/g, '$1')) {
+			if (char === '(') depth++;
+			blanked += depth > 0 ? ' ' : char;
+			if (char === ')') depth--;
+		}
+		for (const selector of blanked.split(',')) {
+			for (const compound of selector.trim().split(/\s*[>+~]\s*|\s+/)) {
+				const attributes = [
+					...compound.matchAll(
+						/\[(s-(?:[a-z0-9-]|\\:)+)(?:~?=(?:"([^"]*)"|'([^']*)'|([a-z0-9-]+)))?\]/g
+					),
+				].map((match) => ({
+					name: unescapeAttribute(match[1] as string),
+					value: match[2] ?? match[3] ?? match[4] ?? '',
+				}));
+				for (const { name, value } of attributes) {
+					const key = value === '' ? name : `${name}=${value}`;
+					const others = [
+						...new Set(attributes.filter((item) => item.name !== name).map((item) => item.name)),
+					].sort();
+					// &[s-size="lg"] nested in [s-btn] {…}: the parent is unknown here, so count it as alone
+					if (others.length === 0 || compound.startsWith('&')) api.standalone.add(key);
+					else {
+						const set = api.companions.get(key) ?? new Set<string>();
+						set.add(others.join(' '));
+						api.companions.set(key, set);
+					}
+				}
+			}
+		}
+	}
 }
 
 /** The element a compound selector ending at `index` starts with, or '*'. */
@@ -85,6 +131,8 @@ export function parseCssSources(sources: { file: string; source: string }[]): Cs
 		unsupported: [],
 		properties: new Set(),
 		varUses: [],
+		standalone: new Set(),
+		companions: new Map(),
 	};
 	for (const { file, source } of sources) {
 		const css = stripComments(source);
@@ -94,17 +142,20 @@ export function parseCssSources(sources: { file: string; source: string }[]): Cs
 			}
 		}
 		const styling = withoutNot(css);
+		readCompounds(styling, api);
 		for (const match of styling.matchAll(/\[s-[^\]]*\]/g)) {
 			const parts = match[0].match(ATTRIBUTE_SELECTOR);
 			if (!parts) continue; // reported above
-			const name = (parts[1] as string).replace(/\\:/g, ':');
+			const name = unescapeAttribute(parts[1] as string);
 			const values = api.attributes.get(name) ?? {
 				exact: new Set<string>(),
 				tokens: new Set<string>(),
 				bare: false,
+				emptyOnly: false,
 				elements: new Map<string, Set<string>>(),
 			};
 			const value = parts[3] ?? parts[4] ?? parts[5] ?? '';
+			if (parts[3] === '' || parts[4] === '') values.emptyOnly = true;
 			if (value === '') values.bare = true;
 			else (parts[2] ? values.tokens : values.exact).add(value);
 			const elements = values.elements.get(value) ?? new Set<string>();
@@ -149,7 +200,6 @@ export function parseCssSources(sources: { file: string; source: string }[]): Cs
 	return api;
 }
 
-/** Every .css file under src/ */
 export const srcCss = walk(SRC).filter((file) => file.endsWith('.css'));
 export const api = parseCss(srcCss);
 

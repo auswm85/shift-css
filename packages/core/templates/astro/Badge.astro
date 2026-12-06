@@ -29,7 +29,7 @@ const {
 ---
 
 <span
-	s-badge={variant}
+	s-badge={variant === 'default' ? '' : variant}
 	s-size={size}
 	s-pill={pill ? '' : undefined}
 	class={className}

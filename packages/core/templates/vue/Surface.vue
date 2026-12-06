@@ -11,6 +11,8 @@
 export interface SurfaceProps {
 	/** Surface variant (depth or color) */
 	variant?: 'flat' | 'sunken' | 'raised' | 'floating' | 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'danger';
+	/** @deprecated Use `variant` */
+	depth?: 'raised' | 'floating';
 	/** Show border */
 	bordered?: boolean;
 	/** Interactive (hoverable) */
@@ -24,7 +26,7 @@ withDefaults(defineProps<SurfaceProps>(), {
 </script>
 
 <template>
-	<div :s-surface="variant ?? ''" :s-bordered="bordered ? '' : undefined"
+	<div :s-surface="variant ?? depth ?? ''" :s-bordered="bordered ? '' : undefined"
 		:s-interactive="interactive ? '' : undefined">
 		<slot />
 	</div>

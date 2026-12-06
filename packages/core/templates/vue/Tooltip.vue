@@ -18,7 +18,7 @@ defineProps<TooltipProps>();
 </script>
 
 <template>
-	<span :s-tooltip="text" :s-tooltip-pos="position" :title="text">
+	<span :s-tooltip="text" :s-tooltip-pos="position">
 		<slot />
 	</span>
 </template>

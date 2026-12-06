@@ -5,7 +5,7 @@
  * @example
  * <Input placeholder="Enter text" />
  * <Input type="email" size="lg" />
- * <Input error="Invalid email" />
+ * <Input error />
  */
 
 export interface Props {
@@ -25,8 +25,8 @@ export interface Props {
 	disabled?: boolean;
 	/** Required field */
 	required?: boolean;
-	/** Error message (sets aria-invalid) */
-	error?: string;
+	/** Invalid state (sets aria-invalid) */
+	error?: boolean;
 	/** Additional classes */
 	class?: string;
 }
@@ -40,7 +40,7 @@ const {
 	value,
 	disabled = false,
 	required = false,
-	error,
+	error = false,
 	class: className,
 	...rest
 } = Astro.props;

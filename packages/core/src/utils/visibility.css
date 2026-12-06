@@ -111,6 +111,7 @@
 
 [s-truncate="2"] {
   display: -webkit-box;
+  white-space: normal; /* undo the single-line nowrap of [s-truncate] */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
@@ -118,6 +119,7 @@
 
 [s-truncate="3"] {
   display: -webkit-box;
+  white-space: normal; /* undo the single-line nowrap of [s-truncate] */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
@@ -125,6 +127,7 @@
 
 [s-truncate="4"] {
   display: -webkit-box;
+  white-space: normal; /* undo the single-line nowrap of [s-truncate] */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
