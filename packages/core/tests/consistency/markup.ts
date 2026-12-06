@@ -547,10 +547,8 @@ function classProp(name: string, script: Script): boolean {
 		// Destructured from props, possibly inherited from React's HTMLAttributes
 		if (new RegExp(`[{,]\\s*${id}\\s*(?:=[^,}]*)?[,}]`).test(script.code)) return true;
 	}
-	// { class: className } (Astro), or a declared string prop
-	if (new RegExp(`[{,]\\s*class(?:Name)?\\s*:\\s*${id}(?![\\w$])`).test(script.code)) return true;
-	const declarations = propDeclarations(name, script);
-	return declarations.length > 0 && declarations.every((item) => /^string\b/.test(item.type));
+	// { class: className } (Astro)
+	return new RegExp(`[{,]\\s*class(?:Name)?\\s*:\\s*${id}(?![\\w$])`).test(script.code);
 }
 
 /**

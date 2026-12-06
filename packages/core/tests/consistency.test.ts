@@ -42,6 +42,7 @@ import {
 	read,
 	rel,
 	SRC,
+	skipBraces,
 	stripComments,
 	stripTsComments,
 	walk,
@@ -147,8 +148,8 @@ const isSiteCode = (file: string) =>
 // =============================================================================
 
 test('the binding readers handle the forms they claim to', () => {
-	const source = `interface Props { variant?: 'primary' | 'accent'; loading?: boolean; class?: string; }
-const { variant = 'primary', loading, class: className } = Astro.props;
+	const source = `interface Props { variant?: 'primary' | 'accent'; loading?: boolean; class?: string; label?: string; }
+const { variant = 'primary', loading, class: className, label } = Astro.props;
 const extra = 's-p-4';
 const level = variant ?? 'accent';`;
 	const script = scriptOf(source, 'x.astro');
@@ -183,6 +184,7 @@ const level = variant ?? 'accent';`;
 	expect(classes("cn('s-p-4', className)")).toEqual(['s-p-4']);
 	expect(classes(`\`s-p-\${size}\``)).toHaveProperty('error');
 	expect(classes('format(className)')).toHaveProperty('error');
+	expect(classes('label')).toHaveProperty('error');
 	expect(classes('nope')).toHaveProperty('error');
 });
 
@@ -1274,6 +1276,29 @@ describe('templates', () => {
  * prop accepts. Examples in a ```tsx or ```vue fence are checked against that framework's
  * template, the rest against the Astro one.
  */
+/** Attribute names elements accept natively (lowercased), read from React's DOM attribute types */
+const NATIVE_ATTRIBUTES = (() => {
+	const types = read(join(import.meta.dir, '../node_modules/@types/react/index.d.ts'));
+	const names = new Set(['class', 'for', 'style', 'key', 'ref', 'slot', 'is']);
+	for (const match of types.matchAll(/interface \w*Attributes\b[^{;]*\{/g)) {
+		const start = match.index + match[0].length - 1;
+		const body = types.slice(start, skipBraces(types, start));
+		for (const member of body.matchAll(/^\s*(?:"([\w-]+)"|([A-Za-z]\w*))\??:/gm)) {
+			names.add(((member[1] ?? member[2]) as string).toLowerCase());
+		}
+	}
+	return names;
+})();
+const isNativeAttribute = (name: string) =>
+	NATIVE_ATTRIBUTES.has(name.toLowerCase()) || /^(?:aria-|data-|on[a-z]|v-|@|#)|:/.test(name);
+
+test('native attributes come from the React DOM types', () => {
+	for (const name of ['type', 'tabindex', 'aria-label', 'href', 'disabled', 'onClick']) {
+		expect(isNativeAttribute(name)).toBe(true);
+	}
+	for (const name of ['varient', 'sise', 'tone']) expect(isNativeAttribute(name)).toBe(false);
+});
+
 test('component examples only pass values the template accepts', () => {
 	const byName = new Map<string, string>();
 	for (const [component, set] of Object.entries(templates)) {
@@ -1301,7 +1326,15 @@ test('component examples only pass values the template accepts', () => {
 			for (const attribute of tag.attributes) {
 				if (attribute.literal === undefined) continue;
 				const accepted = propValues(attribute.name, template.script);
-				if ('error' in accepted) continue; // not a prop with a literal union (href, class…)
+				if ('error' in accepted) {
+					const declared = propDeclarations(attribute.name, template.script).length > 0;
+					if (!declared && !isNativeAttribute(attribute.name)) {
+						problems.push(
+							`${tag.where}: <${tag.name} ${attribute.name}="${attribute.literal}">: ${rel(template.file)} has no ${attribute.name} prop`
+						);
+					}
+					continue; // a native attribute, or a prop that isn't a literal union (href, label…)
+				}
 				if (!accepted.values.includes(attribute.literal)) {
 					const options = accepted.values.filter((value) => !isMarker(value)).join(', ');
 					problems.push(
