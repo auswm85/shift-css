@@ -217,13 +217,15 @@ interface TypeUnion {
 	values: string[];
 	/** Accepts any string */
 	free: boolean;
+	/** Space-separated list types such as `${ShiftBreakpoint} ${ShiftBreakpoint}`: the values each allows */
+	lists: string[][];
 	/** Type names that could not be resolved to literals */
 	unresolved: string[];
 }
 
 /** Resolve a `|`-separated type to its string literals, following `type X = …` aliases. */
 function resolveUnion(type: string, aliases: Map<string, string>, seen = new Set<string>()) {
-	const union: TypeUnion = { values: [], free: false, unresolved: [] };
+	const union: TypeUnion = { values: [], free: false, lists: [], unresolved: [] };
 	for (const raw of type.split('|')) {
 		const part = raw.trim();
 		if (part === '') continue;
@@ -235,14 +237,34 @@ function resolveUnion(type: string, aliases: Map<string, string>, seen = new Set
 			union.free = true;
 		} else if (['boolean', 'true', 'false', 'undefined', 'null'].includes(part)) {
 			// Presence-only or absent: no attribute value to check
-		} else if (part.startsWith('`')) {
-			// Template literal lists such as `${ShiftBreakpoint} ${ShiftBreakpoint}`: their
-			// parts are checked through the alias they repeat
+		} else if (/^`[^`]*`$/.test(part)) {
+			// A list such as `${ShiftBreakpoint} ${ShiftBreakpoint}`: each space-separated slot
+			// is a literal or a ${Type} that resolves to literals. `${string}` accepts any text.
+			const list: string[] = [];
+			for (const slot of part.slice(1, -1).split(' ')) {
+				const placeholder = slot.match(/^\$\{\s*(\w+)\s*\}$/);
+				if (!placeholder && !/^[a-z0-9-]+$/.test(slot)) {
+					union.unresolved.push(part);
+					break;
+				}
+				const inner = placeholder
+					? resolveUnion(placeholder[1] as string, aliases)
+					: resolveUnion(`'${slot}'`, aliases);
+				if (inner.lists.length > 0 || (inner.values.length === 0 && !inner.free)) {
+					union.unresolved.push(part);
+					break;
+				}
+				list.push(...inner.values);
+				union.free ||= inner.free;
+				union.unresolved.push(...inner.unresolved);
+			}
+			union.lists.push([...new Set(list)]);
 		} else if (aliases.has(part) && !seen.has(part)) {
 			seen.add(part);
 			const inner = resolveUnion(aliases.get(part) as string, aliases, seen);
 			union.values.push(...inner.values);
 			union.free ||= inner.free;
+			union.lists.push(...inner.lists);
 			union.unresolved.push(...inner.unresolved);
 		} else if (!seen.has(part)) {
 			union.unresolved.push(part);
@@ -383,18 +405,52 @@ function findTags(source: string, file: string): Tag[] {
 }
 
 const CLASS_ATTRIBUTES = new Set(['class', 'className', 'class:list']);
+/** The strings in an expression. In template literals each `${…}` becomes \0. */
 const quotedStrings = (code: string) =>
-	[...code.matchAll(/'([^']*)'|"([^"]*)"|`([^`$]*)`/g)].map(
-		(match) => (match[1] ?? match[2] ?? match[3]) as string
+	[...code.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`/g)].map(
+		(match) => match[1] ?? match[2] ?? (match[3] as string).replace(/\$\{[^}]*\}/g, '\0')
 	);
 
-/** s-* utility classes in class="…", className="…", class={…}, :class="…", class:list={…} */
-function classesOf(attribute: MarkupAttribute): string[] {
-	if (!CLASS_ATTRIBUTES.has(attribute.name)) return [];
-	const text =
-		attribute.literal ??
-		(attribute.expression ? quotedStrings(attribute.expression).join(' ') : '');
-	return text.split(/\s+/).filter((name) => name.startsWith('s-'));
+interface Classes {
+	names: string[];
+	error?: string;
+}
+
+/**
+ * s-* utility classes in class="…", className="…", class={…}, :class="…", class:list={…}.
+ * A bound name is followed to its `const`; a `class`/`className` prop holds the user's own
+ * classes. A class name built at runtime (`s-p-${size}`) can't be checked, so it is an error.
+ */
+function classesOf(attribute: MarkupAttribute, source: string): Classes {
+	if (!CLASS_ATTRIBUTES.has(attribute.name)) return { names: [] };
+	const expression = attribute.expression?.trim();
+	if (expression === undefined) {
+		return {
+			names: (attribute.literal ?? '').split(/\s+/).filter((name) => name.startsWith('s-')),
+		};
+	}
+	const binding = `${attribute.name}={${expression}}`;
+	if (/^[A-Za-z_$][\w$]*$/.test(expression)) {
+		const name = expression.replace(/\$/g, '\\$');
+		const constant = stripComments(source).match(new RegExp(`\\bconst\\s+${name}\\s*=([^;]+);`));
+		if (constant) {
+			return classesOf({ name: attribute.name, expression: constant[1] as string }, source);
+		}
+		const prop = new RegExp(
+			`(?<![\\w$.])(?:class(?:Name)?\\s*:\\s*${name}(?![\\w$])|${name}\\??:\\s*string\\b)`
+		);
+		if (prop.test(source)) return { names: [] };
+		return { names: [], error: `can't follow ${binding}` };
+	}
+	const tokens = quotedStrings(expression).join(' ').split(/\s+/);
+	const built = tokens.find((token) => token.includes('\0') && token.includes('s-'));
+	if (built) {
+		return {
+			names: [],
+			error: `${binding} builds "${built.replace(/\0/g, '…')}" at runtime; write out the class names so they can be checked`,
+		};
+	}
+	return { names: tokens.filter((token) => token.startsWith('s-') && !token.includes('\0')) };
 }
 
 /**
@@ -435,10 +491,21 @@ function propValues(name: string, source: string): Evaluation {
 	);
 	if (!declaration) return { error: `no type found for "${name}"` };
 	const union = resolveUnion(declaration[1] as string, typeAliases(source));
-	if (union.free || union.unresolved.length > 0) {
+	if (union.free || union.lists.length > 0 || union.unresolved.length > 0) {
 		return { error: `"${name}" is not typed as a union of string literals` };
 	}
-	return { values: union.values };
+	// Defaults are values too, and nothing typechecks them in Astro and Vue templates:
+	// `{ variant = 'primary' } = Astro.props` and `withDefaults(…, { variant: 'primary' })`
+	const code = stripComments(source);
+	const literal = `(?:'([^']*)'|"([^"]*)")`;
+	const defaults = [
+		// Only inside a destructuring pattern, so `size="sm"` in markup doesn't count
+		...code.matchAll(new RegExp(`(?<=[{,]\\s*)${name}\\s*=\\s*${literal}\\s*(?=[,}])`, 'g')),
+		...(code.match(/withDefaults\([\s\S]*?\{([\s\S]*?)\}\s*\)/)?.[1] ?? '').matchAll(
+			new RegExp(`(?<![\\w$.])${name}\\s*:\\s*${literal}`, 'g')
+		),
+	].map((match) => (match[1] ?? match[2]) as string);
+	return { values: [...new Set([...union.values, ...defaults])] };
 }
 
 /**
@@ -522,7 +589,9 @@ function expressionValues(
 function tagProblems(tag: Tag, scope: CssApi, source: string, context: string): string[] {
 	const problems: string[] = [];
 	for (const attribute of tag.attributes) {
-		for (const name of classesOf(attribute)) {
+		const classes = classesOf(attribute, source);
+		if (classes.error) problems.push(`${tag.where}: ${classes.error}`);
+		for (const name of classes.names) {
 			if (!scope.classes.has(name) && !KNOWN_MISSING_CLASSES.includes(name)) {
 				problems.push(`${tag.where}: class ${name} is not defined in src/`);
 			}
@@ -711,6 +780,19 @@ describe('types', () => {
 				continue;
 			}
 			if (union.free) continue;
+			for (const list of union.lists) {
+				if (SINGLE_TOKEN_ATTRIBUTES.includes(name)) {
+					problems.push(`'${name}': takes a single value; remove the list type`);
+					break;
+				}
+				for (const value of list) {
+					if (!values.tokens.has(value)) {
+						problems.push(
+							`'${name}': '${value}' can't be part of a list (no [${name}~="${value}"] selector); remove it from the list type`
+						);
+					}
+				}
+			}
 			const defaults = DEFAULT_VALUES[name] ?? [];
 			for (const value of cssValues) {
 				if (!union.values.includes(value)) problems.push(`'${name}': add '${value}' to its type`);
@@ -806,8 +888,10 @@ describe('docs, READMEs, fixtures and CLI snippets', () => {
 
 	test('KNOWN_MISSING_CLASSES has no fixed entries', () => {
 		const used = new Set(
-			tagsByFile.flatMap(({ tags }) =>
-				tags.flatMap((tag) => tag.attributes.flatMap((attribute) => classesOf(attribute)))
+			tagsByFile.flatMap(({ source, tags }) =>
+				tags.flatMap((tag) =>
+					tag.attributes.flatMap((attribute) => classesOf(attribute, source).names)
+				)
 			)
 		);
 		const fixed = KNOWN_MISSING_CLASSES.filter(

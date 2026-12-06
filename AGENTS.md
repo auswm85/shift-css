@@ -95,8 +95,10 @@ attribute, and templates/docs that list variants. Removing one means the same in
   pnpm and Bun installs can't resolve), and keep `.js` extensions on relative imports.
 - **Template bindings are checked too**: `s-badge={variant}` is checked against the prop's type
   (string literal unions, local aliases, `props.` prefixes, `??`/`||`, and ternaries on
-  `prop === 'value'`, narrowed per branch). If the check can't read a binding it fails; rewrite it so it can, or as a last resort list it in `UNCHECKED_BINDINGS`
-  with the reason.
+  `prop === 'value'`, narrowed per branch), including the prop's default. Bound classes must be
+  string literals, a `const`, or the user's `class`/`className` prop; `s-p-${size}` fails. If
+  the check can't read a binding it fails; rewrite it so it can, or as a last resort list it in
+  `UNCHECKED_BINDINGS` with the reason.
 - **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES` in the
   consistency test. Do not add to it to make a test pass; fix the CSS or the docs.
 
