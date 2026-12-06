@@ -129,11 +129,11 @@ interface Document {
 	tags: Tag[];
 }
 
-const load = (file: string): Document => {
-	const source = read(file);
+const documentOf = (source: string, file: string): Document => {
 	const text = prepare(source, file);
 	return { file, source, text, script: scriptOf(source, file), tags: findTags(text, file) };
 };
+const load = (file: string): Document => documentOf(read(file), file);
 const docs = docFiles.map(load);
 const templateDocs = templateFiles.map(load);
 const everything = [...docs, ...templateDocs];
@@ -209,6 +209,16 @@ export const X = forwardRef(({ size, ...rest }: Props, ref) => null);`,
 	expect(names("{['s-tooltip']: 'Save'}")).toEqual(['s-tooltip']);
 	expect(names("{[name]: 'Save'}")).toHaveProperty('error');
 	expect(names(`{[\`s-\${part}\`]: 'Save'}`)).toHaveProperty('error');
+});
+
+test('template checks see the attributes a spread sets', () => {
+	const doc = documentOf(
+		`const attrs = { 's-card': '' };
+export const Card = () => <article {...attrs} {...{ 's-size': 'sm' }} {...unknown} />;`,
+		'x.tsx'
+	);
+	const [tag] = codeTags(doc);
+	expect(tag?.attributes.map((attribute) => attribute.name)).toEqual(['s-card', 's-size', '...']);
 });
 
 test('the readers handle Vue defaults, framework rendering, @function and MDX comments', () => {
@@ -882,14 +892,25 @@ describe('types', () => {
 // TEMPLATES
 // =============================================================================
 
-/** Tags outside block comments: the markup a template renders, not its JSDoc examples */
-const codeTags = (doc: Document) => {
+/**
+ * Tags outside block comments (the markup a template renders, not its JSDoc examples), each
+ * readable spread replaced by the attributes it sets
+ */
+const codeTags = (doc: Document): Tag[] => {
 	const comments = [...doc.text.matchAll(/\/\*[\s\S]*?\*\//g)].map(
 		(match) => [match.index, match.index + match[0].length] as const
 	);
-	return doc.tags.filter(
-		(tag) => !comments.some(([start, end]) => start <= tag.start && tag.start < end)
-	);
+	return doc.tags
+		.filter((tag) => !comments.some(([start, end]) => start <= tag.start && tag.start < end))
+		.map((tag) => ({
+			...tag,
+			attributes: tag.attributes.flatMap((attribute) => {
+				if (attribute.name !== '...') return [attribute];
+				const spread = spreadAttributes(attribute.expression ?? '', doc.script);
+				// tagProblems reports a spread it can't read
+				return 'error' in spread ? [attribute] : spread.attributes;
+			}),
+		}));
 };
 
 /** Identifiers an expression reads, following const declarations */
@@ -1263,10 +1284,10 @@ test('component examples only pass values the template accepts', () => {
 	for (const doc of everything) {
 		const isTemplate = templateDocs.includes(doc);
 		const fences = fencesOf(doc.text, doc.file);
-		const rendered = new Set(codeTags(doc));
+		const rendered = new Set(codeTags(doc).map((tag) => tag.start));
 		for (const tag of doc.tags) {
 			const component = byName.get(tag.name);
-			if (!component && isTemplate && !rendered.has(tag) && /^[A-Z]/.test(tag.name)) {
+			if (!component && isTemplate && !rendered.has(tag.start) && /^[A-Z]/.test(tag.name)) {
 				problems.push(
 					`${tag.where}: the example uses <${tag.name}>, which is not a template in the registry`
 				);

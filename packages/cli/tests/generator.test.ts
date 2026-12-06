@@ -47,10 +47,12 @@ function statements(code: string): string[] {
 	return found.filter(Boolean);
 }
 
-/** @import lines that browsers ignore: any after a statement other than @import or @layer x, y; */
+/** @import lines that browsers ignore: any after a statement other than @charset, @import or @layer x, y; */
 function ignoredImports(code: string): string[] {
 	const all = statements(code);
-	const firstOther = all.findIndex((statement) => !/^@(import|layer)\b[^{]*;$/.test(statement));
+	const firstOther = all.findIndex(
+		(statement) => !/^@(charset|import|layer)\b[^{]*;$/.test(statement)
+	);
 	if (firstOther === -1) return [];
 	return all.slice(firstOther).filter((statement) => statement.startsWith('@import'));
 }
@@ -60,7 +62,8 @@ test('the import-order check sees every kind of statement', () => {
 	expect(ignoredImports(':root { color: red; }\n@import "x";')).toEqual(['@import "x";']);
 	expect(ignoredImports('@media print { a { b: c; } }\n@import "x";')).toEqual(['@import "x";']);
 	expect(ignoredImports('@layer a { }\n@import "x";')).toEqual(['@import "x";']);
-	expect(ignoredImports('@charset "utf-8";\n@import "x";')).toEqual(['@import "x";']);
+	expect(ignoredImports('@charset "utf-8";\n@import "x";')).toEqual([]);
+	expect(ignoredImports('@charset "utf-8";\n@layer a, b;\n@import "x";')).toEqual([]);
 });
 
 describe.each(['greenfield', 'hybrid'] as const)('%s stylesheet', (mode) => {
