@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { browserslistToTargets, bundle } from 'lightningcss';
+import { isLayerBlock } from './layers.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -131,9 +132,7 @@ function buildIndividualLayers(): void {
 			// Same layers as the full bundle, so user CSS still wins without !important
 			const layer = LAYER_OF[module.path.split('/')[0] as string] as string;
 			const code = new TextDecoder().decode(result.code);
-			const layered = code.trimStart().startsWith(`@layer ${layer} `)
-				? code
-				: `@layer ${layer} {\n${code}}\n`;
+			const layered = isLayerBlock(code, layer) ? code : `@layer ${layer} {\n${code}}\n`;
 			const output = `@layer ${Object.values(LAYER_OF).join(', ')};\n\n${layered}`;
 			writeFileSync(outputPath, output);
 			const sizeKB = (output.length / 1024).toFixed(2);

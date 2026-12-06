@@ -87,7 +87,7 @@ export function generateStylesheet(
 		const fromStylesheet = (path: string) => {
 			const toPosix = (value: string) => value.split(sep).join('/');
 			const relative = posix.relative(posix.dirname(toPosix(stylesheetPath)), toPosix(path));
-			return relative.startsWith('.') ? relative : `./${relative}`;
+			return /^\.\.?\//.test(relative) ? relative : `./${relative}`;
 		};
 		const files =
 			detectedFrameworks.length > 0

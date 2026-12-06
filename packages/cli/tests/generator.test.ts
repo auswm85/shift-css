@@ -66,6 +66,24 @@ test('the import-order check sees every kind of statement', () => {
 	expect(ignoredImports('@charset "utf-8";\n@layer a, b;\n@import "x";')).toEqual([]);
 });
 
+test('legacy imports are always relative, even from a dot folder', () => {
+	const at = (stylesheet: string, file: string) =>
+		parse(
+			generateStylesheet(
+				'hybrid',
+				[{ file: { relativePath: file } } as DetectedFramework],
+				stylesheet
+			)
+		).commented;
+	expect(at('shift.css', '.vendor/bootstrap.css')).toEqual([
+		'@import "./.vendor/bootstrap.css" layer(legacy);',
+	]);
+	expect(at('src/shift.css', 'src/legacy/a.css')).toEqual([
+		'@import "./legacy/a.css" layer(legacy);',
+	]);
+	expect(at('src/shift.css', 'vendor/a.css')).toEqual(['@import "../vendor/a.css" layer(legacy);']);
+});
+
 describe.each(['greenfield', 'hybrid'] as const)('%s stylesheet', (mode) => {
 	const css = generateStylesheet(
 		mode,

@@ -17,6 +17,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { Glob } from 'bun';
 import { generateTokensCSS } from '../scripts/generate-colors.ts';
+import { isLayerBlock } from '../scripts/layers.ts';
 import {
 	ATTRIBUTE_SELECTOR,
 	allValues,
@@ -369,13 +370,26 @@ describe('package.json', () => {
 			const layer = layerOf(source);
 			const code = existsSync(join(dist, built)) ? read(join(dist, built)) : '';
 			if (!layer) problems.push(`src/index.css doesn't import ${source} into a layer`);
-			else if (!code.startsWith(`${order}\n\n@layer ${layer} {`)) {
+			else if (!code.startsWith(`${order}\n\n`) || !isLayerBlock(code.slice(order.length), layer)) {
 				problems.push(
 					`dist/${built}: should declare the layer order, then put its rules in @layer ${layer}`
 				);
 			}
 		}
 		expect(problems).toEqual([]);
+	});
+
+	test('the build sees a file that is already one layer block, however it is spaced', () => {
+		expect(isLayerBlock('@layer shift.core {\n  a { b: c; }\n}\n', 'shift.core')).toBe(true);
+		expect(isLayerBlock('@layer shift.core{a{b:c}}', 'shift.core')).toBe(true);
+		expect(isLayerBlock('@layer shift.core { a { content: "}"; } /* } */ }', 'shift.core')).toBe(
+			true
+		);
+		expect(isLayerBlock('@layer shift.core { a { b: c; } }\nd { e: f; }', 'shift.core')).toBe(
+			false
+		);
+		expect(isLayerBlock('@layer shift.coreX { a { b: c; } }', 'shift.core')).toBe(false);
+		expect(isLayerBlock('a { b: c; }', 'shift.core')).toBe(false);
 	});
 
 	test('main, types and files match the exports', () => {
