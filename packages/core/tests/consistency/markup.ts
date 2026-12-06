@@ -830,6 +830,7 @@ export function tagProblems(
 	const problems: string[] = [];
 	const context = options.context ?? '';
 	const attributes: MarkupAttribute[] = [];
+	const renderedValues = new Map<MarkupAttribute, string[]>();
 	for (const attribute of tag.attributes) {
 		if (attribute.name !== '...') {
 			attributes.push(attribute);
@@ -872,6 +873,13 @@ export function tagProblems(
 		let raw: string[];
 		if (attribute.expression !== undefined && freeText) {
 			const result = expressionValues(attribute.expression, script, source);
+			if ('error' in result && !/^[\w$.]+$/.test(attribute.expression.trim())) {
+				problems.push(
+					`${tag.where}: can't check ${attribute.name}={${attribute.expression.trim()}}: ${result.error}`
+				);
+				continue;
+			}
+			// A plain variable it can't resolve is a text prop (a boolean one resolves)
 			raw = 'error' in result ? [''] : result.values;
 		} else if (attribute.expression !== undefined) {
 			const key = `${tag.file} ${attribute.name}={${attribute.expression.trim()}}`;
@@ -892,12 +900,15 @@ export function tagProblems(
 			raw = [attribute.literal ?? (tag.framework === 'react' ? TRUE : '')];
 		}
 		const bound = attribute.expression !== undefined;
+		const renders: string[] = [];
+		renderedValues.set(attribute, renders);
 		for (const item of raw) {
 			const outcome = rendered(item, attribute.name, tag.framework);
 			if ('error' in outcome) {
 				problems.push(`${tag.where}: ${outcome.error}`);
 				continue;
 			}
+			renders.push(outcome.value);
 			const problem = valueOrPresenceProblem(
 				attribute.name,
 				outcome.value,
@@ -913,15 +924,24 @@ export function tagProblems(
 	}
 	// [s-badge][s-pill] styles s-pill only next to s-badge
 	const present = new Set(attributes.map((attribute) => attribute.name));
+	const companionKeys = new Set<string>();
 	for (const attribute of attributes) {
-		if (!attribute.name.startsWith('s-') || attribute.expression !== undefined) continue;
-		const value = attribute.literal ?? '';
-		const keys =
-			value === ''
-				? [attribute.name]
-				: [value, ...value.split(/\s+/)].map((part) => `${attribute.name}=${part}`);
-		const key = keys.find((item) => scope.standalone.has(item) || scope.companions.has(item));
-		if (!key || scope.standalone.has(key)) continue;
+		if (!attribute.name.startsWith('s-')) continue;
+		const values =
+			attribute.expression === undefined
+				? [attribute.literal ?? '']
+				: (renderedValues.get(attribute) ?? []);
+		for (const value of values) {
+			if (value === ABSENT || isMarker(value)) continue;
+			const keys =
+				value === ''
+					? [attribute.name]
+					: [value, ...value.split(/\s+/)].map((part) => `${attribute.name}=${part}`);
+			const key = keys.find((item) => scope.standalone.has(item) || scope.companions.has(item));
+			if (key && !scope.standalone.has(key)) companionKeys.add(key);
+		}
+	}
+	for (const key of companionKeys) {
 		const needed = [...(scope.companions.get(key) ?? [])];
 		if (!needed.some((names) => names.split(' ').every((name) => present.has(name)))) {
 			problems.push(

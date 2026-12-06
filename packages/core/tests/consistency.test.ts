@@ -253,6 +253,22 @@ withDefaults(defineProps<Props>(), { variant: 'accent', block: false });
 	expect(problemsIn('<b s-block={false}>x</b>', 'x.astro')).toHaveLength(1);
 	expect(problemsIn("<b s-block={on ? '' : undefined}>x</b>", 'x.astro')).toEqual([]);
 
+	const badge = parseCssSources([
+		{
+			file: 'b.css',
+			source: '[s-badge] {}\n[s-badge][s-pill] {}\n[s-tip] { content: attr(s-tip); }',
+		},
+	]);
+	const badgeProblems = (markup: string) =>
+		findTags(prepare(markup, 'x.tsx'), 'x.tsx').flatMap((tag) =>
+			tagProblems(tag, badge, scriptOf(markup, 'x.tsx'), markup)
+		);
+	const pill = 'const on = true as boolean;\n';
+	expect(badgeProblems(`${pill}<i s-pill={on ? '' : undefined} />`)).toHaveLength(1);
+	expect(badgeProblems(`${pill}<i s-badge="" s-pill={on ? '' : undefined} />`)).toEqual([]);
+	expect(badgeProblems('<i s-tip={text} />')).toEqual([]);
+	expect(badgeProblems('<i s-tip={format(text)} />')).toHaveLength(1);
+
 	const functions = parseCssSources([
 		{
 			file: 'f.css',
@@ -1338,7 +1354,7 @@ test('component examples only pass values the template accepts', () => {
 				if (!accepted.values.includes(attribute.literal)) {
 					const options = accepted.values.filter((value) => !isMarker(value)).join(', ');
 					problems.push(
-						`${tag.where}: <${tag.name} ${attribute.name}="${attribute.literal}">: ${rel(template.file)} accepts ${options}`
+						`${tag.where}: <${tag.name} ${attribute.name}="${attribute.literal}">: ${rel(template.file)} accepts ${options || 'no string values'}`
 					);
 				}
 			}

@@ -6,6 +6,7 @@
  * <Input placeholder="Enter text" />
  * <Input type="email" size="lg" />
  * <Input error />
+ * <Input error="Invalid email" />
  */
 
 export interface Props {
@@ -25,8 +26,8 @@ export interface Props {
 	disabled?: boolean;
 	/** Required field */
 	required?: boolean;
-	/** Invalid state (sets aria-invalid) */
-	error?: boolean;
+	/** Invalid state (sets aria-invalid); a message string also counts as invalid */
+	error?: boolean | string;
 	/** Additional classes */
 	class?: string;
 }
