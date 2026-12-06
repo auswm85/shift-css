@@ -550,12 +550,15 @@ function splitTernary(
 	code: string
 ): { condition: string; whenTrue: string; whenFalse: string } | { error: string } | null {
 	const masked = maskNested(code);
-	const question = masked.search(/\?(?![?.])/);
-	if (question <= 0 || masked[question - 1] === '?') return null;
+	const isTernary = (i: number) =>
+		masked[i] === '?' && masked[i - 1] !== '?' && !['?', '.'].includes(masked[i + 1] as string);
+	let question = 0;
+	while (question < masked.length && !isTernary(question)) question++;
+	if (question === 0 || question === masked.length) return null;
 	let nested = 0;
 	let colon = -1;
 	for (let i = question + 1; i < masked.length && colon < 0; i++) {
-		if (masked[i] === '?' && masked[i + 1] !== '?' && masked[i + 1] !== '.') nested++;
+		if (isTernary(i)) nested++;
 		else if (masked[i] === ':' && nested-- === 0) colon = i;
 	}
 	if (colon < 0) return { error: 'unbalanced ternary' };
@@ -712,6 +715,37 @@ function tagProblems(tag: Tag, scope: CssApi, source: string, context: string): 
 // =============================================================================
 // TESTS
 // =============================================================================
+
+test('the binding readers handle the forms they claim to', () => {
+	const source = `interface Props { variant?: 'primary' | 'accent'; class?: string; }
+const { variant = 'primary', class: className } = Astro.props;
+const extra = 's-p-4';`;
+	const values = (code: string) => {
+		const result = expressionValues(code, source);
+		return 'error' in result ? result : [...new Set(result.values)].sort();
+	};
+	const classes = (code: string) => {
+		const result = classesIn(code, source);
+		return result.error ? result : [...new Set(result.names)].sort();
+	};
+	expect(values("variant ?? 'primary'")).toEqual(['accent', 'primary']);
+	expect(values("variant === 'accent' ? variant ?? 'primary' : undefined")).toEqual([
+		'accent',
+		'primary',
+	]);
+	expect(values("variant !== 'accent' ? variant : 'accent'")).toEqual(['accent', 'primary']);
+	// `??` binds tighter than `?:`, so this condition is `variant ?? 'x'`, which isn't followed
+	expect(values("variant ?? 'x' ? 'primary' : 'accent'")).toHaveProperty('error');
+	expect(classes("active ? className ?? '' : ''")).toEqual([]);
+	expect(classes("active ? extra ?? '' : 's-m-2'")).toEqual(['s-m-2', 's-p-4']);
+	expect(classes(`[className, { 's-gap-2': active }, \`s-m-2 \${extra}\`]`)).toEqual([
+		's-gap-2',
+		's-m-2',
+		's-p-4',
+	]);
+	expect(classes(`\`s-p-\${size}\``)).toHaveProperty('error');
+	expect(classes('cn(className)')).toHaveProperty('error');
+});
 
 test('the CSS uses only attribute selectors these checks understand', () => {
 	// Anything else (^=, *=, |=, case flags) would be silently missed by every check below
