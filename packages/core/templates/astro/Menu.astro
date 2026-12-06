@@ -7,13 +7,16 @@
  *
  * @example
  * <Menu aria-label="Actions menu">
- *   <MenuItem>Action 1</MenuItem>
- *   <MenuDivider />
- *   <MenuItem>Action 2</MenuItem>
+ *   <button s-menu-item>Action 1</button>
+ *   <hr s-menu-divider />
+ *   <button s-menu-item>Action 2</button>
  * </Menu>
+ * <Menu aria-label="More" position="top-end">…</Menu>
  */
 
 export interface Props {
+	/** Where the menu opens, relative to its trigger (default: below, start-aligned) */
+	position?: 'end' | 'top' | 'top-end';
 	/** Accessible label for the menu */
 	'aria-label'?: string;
 	/** ID of element that labels the menu */
@@ -23,6 +26,7 @@ export interface Props {
 }
 
 const {
+	position,
 	'aria-label': ariaLabel,
 	'aria-labelledby': ariaLabelledby,
 	class: className,
@@ -36,7 +40,7 @@ if (!ariaLabel && !ariaLabelledby) {
 
 {(ariaLabel || ariaLabelledby) && (
 	<div
-		s-menu
+		s-menu={position ?? ''}
 		role="menu"
 		aria-label={ariaLabel}
 		aria-labelledby={ariaLabelledby}

@@ -22,6 +22,7 @@ export type ShiftButtonVariant =
 
 /** Badge variants */
 export type ShiftBadgeVariant =
+	| 'default'
 	| 'primary'
 	| 'secondary'
 	| 'accent'

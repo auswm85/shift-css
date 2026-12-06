@@ -2,7 +2,7 @@ import { forwardRef, type HTMLAttributes } from 'react';
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
 	/** Card variant */
-	variant?: 'flat' | 'elevated' | 'outline';
+	variant?: 'flat' | 'elevated' | 'outline' | 'feature';
 	/** Surface depth */
 	surface?: 'raised' | 'floating';
 	/** Card size */
@@ -21,8 +21,8 @@ export const Card = forwardRef<HTMLElement, CardProps>(
 				s-card={variant}
 				s-surface={surface}
 				s-size={size}
-				s-interactive={interactive || undefined}
-				s-horizontal={horizontal || undefined}
+				s-interactive={interactive ? '' : undefined}
+				s-horizontal={horizontal ? '' : undefined}
 				{...rest}
 			>
 				{children}

@@ -105,7 +105,7 @@ The native `light-dark()` function handles theme switching without duplicate cla
 
 ```css
 /* Shift CSS internally */
---s-surface-base: light-dark(var(--s-neutral-50), var(--s-neutral-900));
+--s-surface-base: light-dark(var(--s-neutral-50), var(--s-neutral-950));
 
 /* No more of this */
 .bg-white dark:bg-gray-900 {
@@ -297,9 +297,9 @@ Fine-tune specific colors or semantic mappings:
 Components expose internal custom properties:
 
 ```css
-/* Global button customization */
+/* Global button customization (framework styles are in layers, so this wins) */
 [s-btn] {
-  --_btn-radius: var(--s-radius-full);
+  border-radius: var(--s-radius-full);
 }
 
 /* Specific variant */

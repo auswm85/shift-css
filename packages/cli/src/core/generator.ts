@@ -4,7 +4,7 @@
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix, sep } from 'node:path';
 import {
 	type ArchitectureMode,
 	DEFAULT_CONFIG,
@@ -12,8 +12,8 @@ import {
 	type ShiftConfig,
 } from '../types.ts';
 
-/** Shift CSS layer order */
-const SHIFT_LAYERS = 'shift.tokens, shift.base, shift.components, shift.utilities';
+/** Shift CSS layer order, as @shift-css/core declares it (lowest priority first) */
+const SHIFT_LAYERS = 'shift.reset, shift.tokens, shift.core, shift.utils';
 
 /**
  * Generate the layer order declaration based on architecture mode
@@ -48,7 +48,9 @@ export function generateConfig(options: Partial<ShiftConfig> = {}): ShiftConfig 
  */
 export function generateStylesheet(
 	mode: ArchitectureMode,
-	detectedFrameworks: DetectedFramework[] = []
+	detectedFrameworks: DetectedFramework[] = [],
+	/** Where the stylesheet will be written, relative to the project root */
+	stylesheetPath: string = DEFAULT_CONFIG.paths.stylesheet
 ): string {
 	const lines: string[] = [];
 
@@ -57,22 +59,18 @@ export function generateStylesheet(
 	lines.push(' * Shift CSS Entry Point');
 	lines.push(' * Initialized by shift-css init');
 	lines.push(' *');
-	if (mode === 'hybrid') {
-		lines.push(' * Layer order (lowest → highest specificity):');
-		lines.push(' * 1. legacy           - Your existing frameworks');
-		lines.push(' * 2. shift.tokens     - Design tokens (colors, spacing, typography)');
-		lines.push(' * 3. shift.base       - Reset and base styles');
-		lines.push(' * 4. shift.components - UI components');
-		lines.push(' * 5. shift.utilities  - Utility classes');
-		lines.push(' * 6. (unlayered)      - Your custom overrides (highest specificity)');
-	} else {
-		lines.push(' * Layer order (lowest → highest specificity):');
-		lines.push(' * 1. shift.tokens     - Design tokens (colors, spacing, typography)');
-		lines.push(' * 2. shift.base       - Reset and base styles');
-		lines.push(' * 3. shift.components - UI components');
-		lines.push(' * 4. shift.utilities  - Utility classes');
-		lines.push(' * 5. (unlayered)      - Your custom overrides (highest specificity)');
-	}
+	lines.push(' * Layer order (lowest → highest priority):');
+	const layers = [
+		...(mode === 'hybrid' ? ['legacy       - Your existing frameworks'] : []),
+		'shift.reset  - Modern reset and base styles',
+		'shift.tokens - Design tokens (colors, spacing, typography)',
+		'shift.core   - UI components',
+		'shift.utils  - Utility attributes and classes',
+		'(unlayered)  - Your custom styles (always win)',
+	];
+	layers.forEach((layer, i) => {
+		lines.push(` * ${i + 1}. ${layer}`);
+	});
 	lines.push(' */');
 	lines.push('');
 
@@ -80,29 +78,29 @@ export function generateStylesheet(
 	lines.push(generateLayerOrder(mode));
 	lines.push('');
 
-	// Shift CSS imports
-	lines.push('@import "@shift-css/core/tokens";');
-	lines.push('@import "@shift-css/core/base";');
-	lines.push('@import "@shift-css/core/components";');
-	lines.push('@import "@shift-css/core/utilities";');
-	lines.push('');
-
-	// Legacy layer for hybrid mode
+	// Legacy imports go in the lowest layer. @import must come before every other rule,
+	// so they are imported with layer(legacy) rather than inside an @layer block.
 	if (mode === 'hybrid') {
-		lines.push('/* Legacy framework imports - add your existing CSS here */');
-		lines.push('@layer legacy {');
-
-		if (detectedFrameworks.length > 0) {
-			for (const fw of detectedFrameworks) {
-				lines.push(`  /* @import "${fw.file.relativePath}"; */`);
-			}
-		} else {
-			lines.push('  /* @import "your-existing-framework.css"; */');
+		lines.push('/* Your existing CSS, in the legacy layer: uncomment and adjust the paths */');
+		// @import paths resolve from the stylesheet's folder, not the project root
+		const fromStylesheet = (path: string) => {
+			const toPosix = (value: string) => value.split(sep).join('/');
+			const relative = posix.relative(posix.dirname(toPosix(stylesheetPath)), toPosix(path));
+			return relative.startsWith('.') ? relative : `./${relative}`;
+		};
+		const files =
+			detectedFrameworks.length > 0
+				? detectedFrameworks.map((fw) => fromStylesheet(fw.file.relativePath))
+				: ['your-existing-framework.css'];
+		for (const file of files) {
+			lines.push(`/* @import "${file}" layer(legacy); */`);
 		}
-
-		lines.push('}');
 		lines.push('');
 	}
+
+	// Shift CSS (puts itself in the shift.* layers)
+	lines.push('@import "@shift-css/core";');
+	lines.push('');
 
 	// Custom styles section
 	lines.push('/* Your custom styles below */');

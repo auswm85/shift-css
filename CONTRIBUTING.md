@@ -255,13 +255,13 @@ border-radius: 6px;
 For cutting-edge features, provide fallbacks:
 
 ```css
-[s-component] {
+[s-btn] {
   /* Fallback first */
-  color: var(--s-text-primary);
+  color: var(--_btn-text);
 
   /* Enhancement */
   @supports (color: contrast-color(black)) {
-    color: contrast-color(var(--_bg));
+    color: contrast-color(var(--_btn-bg));
   }
 }
 ```
@@ -405,9 +405,11 @@ Only Linux Chrome snapshots are committed. To compare against or regenerate them
 #### Visual Tests
 
 ```typescript
-test("component renders correctly", async ({ page }) => {
-  await page.goto("/fixtures/component.html");
-  await expect(page.locator("[s-component]")).toHaveScreenshot();
+// tests/e2e/components.visual.ts: pages are served from tests/e2e/fixtures/
+test("buttons section - light mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/components.html");
+  await expect(page.getByTestId("buttons-section")).toHaveScreenshot("buttons-light.png");
 });
 ```
 

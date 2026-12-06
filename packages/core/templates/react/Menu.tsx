@@ -1,9 +1,15 @@
 import { forwardRef, type HTMLAttributes, useEffect } from 'react';
 
-export type MenuProps = HTMLAttributes<HTMLDivElement>;
+export interface MenuProps extends HTMLAttributes<HTMLDivElement> {
+	/** Where the menu opens, relative to its trigger (default: below, start-aligned) */
+	position?: 'end' | 'top' | 'top-end';
+}
 
 export const Menu = forwardRef<HTMLDivElement, MenuProps>(
-	({ children, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...rest }, ref) => {
+	(
+		{ position, children, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...rest },
+		ref
+	) => {
 		useEffect(() => {
 			if (!ariaLabel && !ariaLabelledby) {
 				console.warn(
@@ -19,7 +25,7 @@ export const Menu = forwardRef<HTMLDivElement, MenuProps>(
 		return (
 			<div
 				ref={ref}
-				s-menu
+				s-menu={position ?? ''}
 				role="menu"
 				aria-label={ariaLabel}
 				aria-labelledby={ariaLabelledby}

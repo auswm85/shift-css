@@ -12,7 +12,7 @@ export const Modal = forwardRef<HTMLDialogElement, ModalProps>(
 		return (
 			<dialog
 				ref={ref}
-				s-modal
+				s-modal=""
 				s-size={size}
 				s-position={position === 'center' ? undefined : position}
 				aria-modal="true"

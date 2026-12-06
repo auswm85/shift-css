@@ -10,7 +10,7 @@
 
 export interface Props {
 	/** Badge variant */
-	variant?: 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'accent' | 'outline-primary' | 'outline-success' | 'outline-warning' | 'outline-danger';
+	variant?: 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'accent' | 'outline' | 'outline-primary' | 'outline-success' | 'outline-warning' | 'outline-danger';
 	/** Badge size */
 	size?: 'sm' | 'lg';
 	/** Pill shape (fully rounded) */
@@ -31,7 +31,7 @@ const {
 <span
 	s-badge={variant}
 	s-size={size}
-	s-pill={pill || undefined}
+	s-pill={pill ? '' : undefined}
 	class={className}
 	{...rest}
 >

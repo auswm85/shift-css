@@ -14,6 +14,8 @@ import { onMounted, computed } from 'vue';
  */
 
 export interface MenuProps {
+	/** Where the menu opens, relative to its trigger (default: below, start-aligned) */
+	position?: 'end' | 'top' | 'top-end';
 	/** Accessible label for the menu */
 	ariaLabel?: string;
 	/** ID of element that labels the menu */
@@ -32,7 +34,7 @@ onMounted(() => {
 </script>
 
 <template>
-	<div v-if="hasAccessibleName" s-menu role="menu" :aria-label="ariaLabel"
+	<div v-if="hasAccessibleName" :s-menu="position ?? ''" role="menu" :aria-label="ariaLabel"
 		:aria-labelledby="ariaLabelledby">
 		<slot />
 	</div>

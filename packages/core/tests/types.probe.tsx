@@ -8,8 +8,13 @@
 import '../types/react.ts';
 
 export const valid = (
-	<div s-surface="floating" s-menu="top-end" s-truncate="2" s-theme="dark" s-focus:not-sr-only>
-		<button s-btn="primary" s-size="sm" type="button" />
+	<div s-surface="floating" s-menu="top-end" s-truncate="2" s-theme="dark" s-focus:not-sr-only="">
+		<button
+			s-btn="primary"
+			s-size="sm"
+			s-block={Math.random() > 0.5 ? '' : undefined}
+			type="button"
+		/>
 		<nav s-hide-on="sm lg" />
 	</div>
 );
@@ -19,6 +24,12 @@ export const invalidValue = <div s-surface="overlay" />;
 
 // @ts-expect-error attribute values are strings
 export const invalidType = <div s-surface={42} />;
+
+// @ts-expect-error React renders nothing for true: write s-block=""
+export const presenceTrue = <button s-block={true} type="button" />;
+
+// @ts-expect-error a bare attribute is true in JSX, which React drops
+export const presenceBare = <button s-block type="button" />;
 
 // @ts-expect-error a list would hide the element at every width
 export const showOnList = <div s-show-on="sm lg" />;

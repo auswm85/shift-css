@@ -56,6 +56,7 @@ const navigationData: NavEntry[] = [
 			{ label: 'Typography', href: '/utilities/typography' },
 			{ label: 'Visibility', href: '/utilities/visibility' },
 			{ label: 'Scroll Animations', href: '/utilities/scroll' },
+			{ label: 'Touch', href: '/utilities/touch' },
 			{ label: 'CSS Functions', href: '/utilities/functions' },
 		],
 	},

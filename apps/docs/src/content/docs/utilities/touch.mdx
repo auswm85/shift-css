@@ -1,0 +1,86 @@
+---
+title: Touch
+description: Safe-area padding, touch behavior, and accessible tap targets for mobile devices
+---
+
+## Overview
+
+Three helpers for touch devices: padding that clears notches and home indicators, `touch-action` control, and larger hit areas for small controls. On desktop they change nothing visible.
+
+## Import
+
+```css
+/* Full framework (includes all utilities) */
+@import "@shift-css/core";
+
+/* Or import just touch utilities */
+@import "@shift-css/core/utils/touch";
+```
+
+> **Note:** When importing individual utilities, you also need `@shift-css/core/reset` and `@shift-css/core/tokens` for the base styles and design tokens.
+
+## Safe Area Padding
+
+`s-safe-inset` pads an element by the device's safe-area insets (`env(safe-area-inset-*)`), so content clears notches, the Dynamic Island and home indicators. The page needs `viewport-fit=cover` for the insets to be non-zero:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+<header s-safe-inset="top">…</header>
+<nav s-safe-inset="bottom">…</nav>
+```
+
+| Attribute | Pads |
+|-----------|------|
+| `s-safe-inset` | All four sides |
+| `s-safe-inset="top"` | Top |
+| `s-safe-inset="bottom"` | Bottom |
+| `s-safe-inset="left"` | Left |
+| `s-safe-inset="right"` | Right |
+| `s-safe-inset="x"` | Left and right |
+| `s-safe-inset="y"` | Top and bottom |
+
+Each side uses `max()` of the inset and your own padding, so set `--s-safe-padding-*` to keep a minimum on devices without insets:
+
+```css
+.app-header {
+  --s-safe-padding-top: var(--s-space-4);
+}
+```
+
+The four properties are `--s-safe-padding-top`, `--s-safe-padding-right`, `--s-safe-padding-bottom` and `--s-safe-padding-left` (default `0px`).
+
+## Touch Action
+
+`s-touch-action` sets the CSS `touch-action` property. On its own it sets `manipulation`: the browser doesn't wait to see whether a tap is a double-tap zoom, so buttons respond at once.
+
+```html
+<button s-btn="primary" s-touch-action>Responds immediately</button>
+<div s-touch-action="pan-y">Vertical scrolling only</div>
+<canvas s-touch-action="none"></canvas>
+```
+
+| Attribute | `touch-action` |
+|-----------|----------------|
+| `s-touch-action` | `manipulation` |
+| `s-touch-action="none"` | `none` (handle every gesture yourself) |
+| `s-touch-action="pan-x"` | `pan-x` |
+| `s-touch-action="pan-y"` | `pan-y` |
+| `s-touch-action="pinch-zoom"` | `pinch-zoom` |
+
+## Tap Targets
+
+`s-tap-target` gives a small control a hit area of at least 48×48px (WCAG 2.2 target size) without changing how it looks. It adds an invisible `::after` centered on the element, so the element must not use its own `::after`.
+
+```html
+<button s-btn="ghost" s-icon s-tap-target aria-label="Close">×</button>
+<a href="/settings" s-tap-target="lg" aria-label="Settings">⚙</a>
+```
+
+| Attribute | Minimum hit area |
+|-----------|------------------|
+| `s-tap-target` | 48×48px |
+| `s-tap-target="lg"` | 56×56px |
+| `s-tap-target="xl"` | 64×64px |
+
+`s-tap-target` also sets `position: relative` on the element. Leave room around tap targets so their hit areas don't overlap.

@@ -35,9 +35,9 @@ jobs:
             docs:
               - 'apps/docs/**'
             consistency:
-              # Every file packages/core/tests read; the consistency test checks this list
+              # Every file the core and CLI tests read; the core consistency test checks this list
               - 'packages/core/**'
-              - 'packages/cli/src/**'
+              - 'packages/cli/**'
               - 'apps/docs/src/**'
               - 'README.md'
               - 'AGENTS.md'
@@ -141,6 +141,9 @@ jobs:
 
       - name: Run unit tests
         run: cd packages/core && bun test
+
+      - name: Run CLI tests
+        run: cd packages/cli && bun test
 
   e2e:
     name: E2E Tests

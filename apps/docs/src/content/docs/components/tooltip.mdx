@@ -176,17 +176,12 @@ For critical information that must be accessible:
 
 ### Theme-Aware Tooltips
 
-```css
-/* Light theme: dark tooltip */
-:root {
-  --_tooltip-bg: var(--s-neutral-900);
-  --_tooltip-text: var(--s-neutral-50);
-}
+Tooltips already flip with the theme: they use `--s-surface-overlay` and `--s-text-inverse`. To use other colors, give each theme its own with `light-dark()`:
 
-/* Dark theme: light tooltip */
-[data-theme="dark"] {
-  --_tooltip-bg: var(--s-neutral-100);
-  --_tooltip-text: var(--s-neutral-900);
+```css
+[s-tooltip] {
+  --_tooltip-bg: light-dark(var(--s-primary-900), var(--s-primary-100));
+  --_tooltip-text: light-dark(var(--s-primary-50), var(--s-primary-900));
 }
 ```
 

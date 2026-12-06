@@ -82,7 +82,7 @@ export async function initCommand(): Promise<void> {
 	}
 
 	// Step 5: Preview what will be created
-	const stylesheetContent = generateStylesheet(mode, detectedFrameworks);
+	const stylesheetContent = generateStylesheet(mode, detectedFrameworks, stylesheetPath);
 	showStylesheetPreview(stylesheetContent);
 
 	// Step 6: Confirm and create files

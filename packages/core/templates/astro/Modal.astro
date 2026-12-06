@@ -7,12 +7,12 @@
  *
  * @example
  * <Modal id="my-modal">
- *   <ModalHeader>Title</ModalHeader>
- *   <ModalBody>Content</ModalBody>
- *   <ModalFooter>
+ *   <header s-modal-header>Title</header>
+ *   <div s-modal-body>Content</div>
+ *   <footer s-modal-footer>
  *     <Button variant="secondary" formmethod="dialog">Cancel</Button>
  *     <Button variant="primary">Confirm</Button>
- *   </ModalFooter>
+ *   </footer>
  * </Modal>
  */
 
@@ -22,7 +22,7 @@ export interface Props {
 	/** Modal size */
 	size?: 'sm' | 'lg' | 'full';
 	/** Modal position */
-	position?: 'top' | 'bottom' | 'left' | 'right';
+	position?: 'center' | 'top' | 'bottom' | 'left' | 'right';
 	/** Additional classes */
 	class?: string;
 }
@@ -39,7 +39,7 @@ const {
 <dialog
 	s-modal
 	s-size={size}
-	s-position={position}
+	s-position={position === 'center' ? undefined : position}
 	id={id}
 	class={className}
 	{...rest}

@@ -11,19 +11,22 @@
 export interface Props {
 	/** Target anchor */
 	href: string;
+	/** Colors (default: primary) */
+	variant?: 'secondary' | 'contrast';
 	/** Additional classes */
 	class?: string;
 }
 
 const {
 	href,
+	variant,
 	class: className,
 	...rest
 } = Astro.props;
 ---
 
 <a
-	s-skip-link
+	s-skip-link={variant ?? ''}
 	href={href}
 	class={className}
 	{...rest}

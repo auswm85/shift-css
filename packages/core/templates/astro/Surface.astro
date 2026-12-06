@@ -32,9 +32,9 @@ const {
 ---
 
 <Element
-	s-surface={variant}
-	s-bordered={bordered || undefined}
-	s-interactive={interactive || undefined}
+	s-surface={variant ?? ''}
+	s-bordered={bordered ? '' : undefined}
+	s-interactive={interactive ? '' : undefined}
 	class={className}
 	{...rest}
 >

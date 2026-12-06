@@ -11,7 +11,15 @@ import '../types/vue.ts';
 // Valid cases first: if the augmentation stops applying these fail, while the
 // expect-error cases below would still pass (an unknown property is also an error)
 
-export const valid: HTMLAttributes = { 's-surface': 'floating', 's-hide-on': 'sm lg' };
+export const valid: HTMLAttributes = {
+	's-surface': 'floating',
+	's-hide-on': 'sm lg',
+	's-block': '',
+	's-loading': true,
+};
+
+// @ts-expect-error Vue renders false as s-block="false", which [s-block] still matches
+export const presenceFalse: HTMLAttributes = { 's-block': false };
 
 // @ts-expect-error 'overlay' is not a surface variant
 export const invalidValue: HTMLAttributes = { 's-surface': 'overlay' };

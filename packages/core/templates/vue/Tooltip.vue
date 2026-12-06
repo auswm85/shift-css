@@ -14,9 +14,7 @@ export interface TooltipProps {
 	position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
-withDefaults(defineProps<TooltipProps>(), {
-	position: 'top',
-});
+defineProps<TooltipProps>();
 </script>
 
 <template>

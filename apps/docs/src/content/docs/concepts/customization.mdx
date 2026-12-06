@@ -48,9 +48,11 @@ Target individual color steps:
   /* Font families */
   --s-font-sans: 'Inter', system-ui, sans-serif;
   --s-font-mono: 'JetBrains Mono', monospace;
+}
 
-  /* Base size (affects all fluid typography) */
-  --s-font-base: 1rem;
+/* Base size: the text tokens are in rem, so this scales all of them */
+html {
+  font-size: 1.125rem;
 }
 ```
 
@@ -70,12 +72,13 @@ Target individual color steps:
 
 ```css
 :root {
-  /* Rounded corners */
-  --s-radius: 0.5rem;
+  /* Rounder corners (buttons and inputs use --s-radius-md) */
+  --s-radius-md: 0.5rem;
   --s-radius-lg: 1rem;
 
   /* Or go sharp */
-  --s-radius: 0;
+  --s-radius-sm: 0;
+  --s-radius-md: 0;
   --s-radius-lg: 0;
   --s-radius-full: 0;
 }
@@ -88,12 +91,12 @@ Components use internal custom properties (prefixed with `--_`):
 ```css
 /* Customize buttons globally */
 [s-btn] {
-  --_radius: var(--s-radius-full);  /* Pill buttons */
+  border-radius: var(--s-radius-full);  /* Pill buttons */
 }
 
 /* Or scope to a container */
 .my-section [s-btn] {
-  --_bg: var(--s-accent-500);
+  --_btn-bg: var(--s-accent-500);
 }
 ```
 
@@ -102,7 +105,7 @@ Components use internal custom properties (prefixed with `--_`):
 Use inline styles for one-off changes:
 
 ```html
-<button s-btn="primary" style="--_bg: var(--s-success-500);">
+<button s-btn="primary" style="--_btn-bg: var(--s-success-500);">
   Success Button
 </button>
 

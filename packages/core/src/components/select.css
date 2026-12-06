@@ -125,13 +125,13 @@
     transition: background-color var(--s-duration-150) var(--s-ease-out);
 
     &:hover {
-      background-color: var(--s-surface-hover);
+      background-color: var(--s-surface-sunken);
     }
 
     /* Selected option */
     &:checked {
       background-color: var(--s-interactive-primary);
-      color: var(--s-text-on-primary);
+      color: var(--s-text-inverse);
     }
   }
 

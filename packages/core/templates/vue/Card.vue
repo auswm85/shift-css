@@ -10,7 +10,7 @@
 
 export interface CardProps {
 	/** Card variant */
-	variant?: 'flat' | 'elevated' | 'outline';
+	variant?: 'flat' | 'elevated' | 'outline' | 'feature';
 	/** Surface depth */
 	surface?: 'raised' | 'floating';
 	/** Card size */
@@ -28,8 +28,8 @@ withDefaults(defineProps<CardProps>(), {
 </script>
 
 <template>
-	<article :s-card="variant" :s-surface="surface" :s-size="size" :s-interactive="interactive || undefined"
-		:s-horizontal="horizontal || undefined">
+	<article :s-card="variant" :s-surface="surface" :s-size="size" :s-interactive="interactive ? '' : undefined"
+		:s-horizontal="horizontal ? '' : undefined">
 		<slot />
 	</article>
 </template>

@@ -109,6 +109,20 @@ Combine with alignment attributes for fine control:
 | `s-items="baseline"` | `baseline` |
 | `s-items="stretch"` | `stretch` |
 
+When items wrap onto several lines, `s-content` aligns the lines (`align-content`):
+
+```html
+<div s-flex="wrap" s-content="between" style="height: 20rem">…</div>
+```
+
+| Attribute | CSS Value |
+|-----------|-----------|
+| `s-content="start"` | `flex-start` |
+| `s-content="end"` | `flex-end` |
+| `s-content="center"` | `center` |
+| `s-content="between"` | `space-between` |
+| `s-content="around"` | `space-around` |
+
 ### Flex Item Classes
 
 For child element sizing, use atomic classes:

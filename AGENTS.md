@@ -25,8 +25,8 @@ Run it before calling a change done. It takes a few seconds. Browser tests are s
 | `packages/core/types/` | Published TS types for `s-*` attributes (`attributes.d.ts`) + React/Vue augmentations |
 | `packages/core/registry/` | `registry.json`: component metadata used by the CLI (`shift-css add`) |
 | `packages/core/templates/` | Astro, React and Vue wrappers the CLI copies into user projects |
-| `packages/core/tests/` | `*.test.ts` unit tests (bun), `e2e/` Playwright visual/a11y/contrast tests |
-| `packages/cli/` | `@shift-css/cli` (`init`, `add`, `types`) |
+| `packages/core/tests/` | `*.test.ts` unit tests (bun), `consistency/` readers for the consistency test, `e2e/` Playwright visual/a11y/contrast tests |
+| `packages/cli/` | `@shift-css/cli` (`init`, `add`, `types`); `tests/` checks the stylesheet `init` writes and the docs that show it |
 | `apps/docs/` | Astro docs site (getshiftcss.com); pages in `src/content/docs/**.mdx` |
 | `docs/selector-spec.md` | Original design spec. It can lag behind the CSS; trust the CSS and types |
 
@@ -37,7 +37,9 @@ Run it before calling a change done. It takes a few seconds. Browser tests are s
 ## One component, many files
 
 A component is described in several places, and `packages/core/tests/consistency.test.ts`
-fails, naming the file to fix, when they disagree with the CSS. Adding component `foo`:
+fails, naming the file to fix, when they disagree with the CSS. Its readers are in
+`tests/consistency/`, and the few hand-kept exception lists in `tests/consistency/lists.ts` (each
+fails when an entry is no longer needed). Adding component `foo`:
 
 1. `packages/core/src/components/foo.css`, styles inside `:where()` for low specificity
 2. `packages/core/src/index.css`: `@import "./components/foo.css" layer(shift.core);`
@@ -45,8 +47,10 @@ fails, naming the file to fix, when they disagree with the CSS. Adding component
    (`build.ts` picks up new files automatically)
 4. `packages/core/registry/registry.json`: entry under `components` and `templates`
 5. `packages/core/types/attributes.d.ts`: every `s-foo*` attribute and value union
-6. `packages/core/templates/{astro,react,vue}/Foo.*`
-7. `apps/docs/src/content/docs/components/foo.mdx` and `apps/docs/src/data/navigation.ts`
+6. `packages/core/templates/{astro,react,vue}/Foo.*`: the same props, values and defaults in
+   all three, offering every value `foo.css` styles
+7. `apps/docs/src/content/docs/components/foo.mdx` and `apps/docs/src/data/navigation.ts`, which
+   must mention every `s-foo*` attribute
 8. Markup in `packages/core/tests/e2e/fixtures/components.html` plus a case in
    `components.visual.ts`. Only button, card, input, skip-link and surface are covered today.
 
@@ -57,7 +61,9 @@ attribute, and templates/docs that list variants. Removing one means the same in
 
 - Components: attribute selectors (`[s-card]`, `[s-card="flat"]`). Utilities: classes (`.s-mt-4`).
   Some utilities are attributes too (`s-flex`, `s-grid`, `s-gap`, `s-truncate`, `s-sr-only`).
-- Component-internal custom properties use `--_` (`--_btn-bg`); public tokens use `--s-`.
+- Component-internal custom properties use `--_` and the component's name (`--_btn-bg`); public
+  tokens use `--s-`. Docs may only name properties core defines or reads, and may only set a
+  `--_` property on the component that reads it.
 - Seed hues users override are `--shift-hue-{primary,secondary,accent,neutral,success,warning,danger}`
   (not `--s-hue-*`).
 - Never use `!important`; user CSS wins because all framework CSS is layered
@@ -86,7 +92,13 @@ attribute, and templates/docs that list variants. Removing one means the same in
   matches `[s-input]` but nothing styles the value). Only attributes the CSS reads with `attr()`
   (`s-tooltip`) take free text, and only those may be typed `string`.
 - **Default values** (`s-tooltip-pos="top"`, centered modal) have no selector. Templates should
-  omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in the consistency test.
+  omit the attribute for them. Declare real defaults in `DEFAULT_VALUES` in
+  `tests/consistency/lists.ts`.
+- **true and false render differently per framework**: React drops both on attributes it doesn't
+  know, so `<button s-block>` and `s-block={true}` render nothing; write `s-block=""` or
+  `s-block={full ? '' : undefined}`. Vue renders `false` as `s-block="false"`, which `[s-block]`
+  still matches. Astro handles both. The React and Vue types reject these, and the consistency
+  test checks templates and docs code fences (` ```tsx `, ` ```vue `) the same way.
 - **Types are easy to break silently**: an augmentation that doesn't merge, or a typo in a
   `.d.ts`, raises no error by default. `bun run typecheck` compiles `types/` with
   `tsconfig.types.json` (`skipLibCheck: false`) and the probes `tests/types.probe.tsx` (React)
@@ -101,13 +113,18 @@ attribute, and templates/docs that list variants. Removing one means the same in
   else fails, and so does a class built at runtime (`s-p-${size}`). If the check can't read a
   binding it fails; rewrite it so it can, or as a last resort list it in `UNCHECKED_BINDINGS`
   with the reason.
-- **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES` in the
-  consistency test. Do not add to it to make a test pass; fix the CSS or the docs.
+- **Docs pages that use classes core lacks** are listed in `KNOWN_MISSING_CLASSES`. Do not add
+  to it to make a test pass; fix the CSS or the docs.
+- **Docs are checked beyond markup**: selectors (`[s-btn="primary"]`), attribute values in prose
+  and tables (`s-flex="col"`), inline code (`` `.s-p-4` ``), import paths
+  (`@shift-css/core/utils/flex`) and CDN URLs, layer names (`shift.core`),
+  token tables (`` | `--s-text-sm` | 0.8125rem | 0.875rem | ``) against `tokens.css`, and the
+  navigation. A deliberately wrong example ("this does not work") goes in `COUNTER_EXAMPLES`.
 
 ## Testing
 
 ```bash
-bun run test                                  # unit + consistency (bun test, packages/core)
+bun run test                                  # unit + consistency (packages/core), then CLI tests
 cd packages/core && bun run test:a11y         # axe accessibility (Playwright)
 cd packages/core && bun run test:contrast     # color contrast (Playwright)
 bun run test:docker                           # visual regression, the only reliable way
