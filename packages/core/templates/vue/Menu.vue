@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useId } from 'vue';
+
 /**
  * Menu Component
  *
@@ -7,9 +9,9 @@
  *
  * @example
  * <Menu label="Options ▾">
- *   <button s-menu-item>Edit</button>
+ *   <button s-menu-item role="menuitem">Edit</button>
  *   <hr s-menu-divider />
- *   <button s-menu-item s-danger>Delete</button>
+ *   <button s-menu-item s-danger role="menuitem">Delete</button>
  * </Menu>
  * <Menu label="More" position="top-end">…</Menu>
  */
@@ -22,12 +24,16 @@ export interface MenuProps {
 }
 
 defineProps<MenuProps>();
+
+const triggerId = useId();
 </script>
 
 <template>
 	<details :s-menu="position ?? ''">
-		<summary s-menu-trigger aria-haspopup="menu"><slot name="trigger">{{ label }}</slot></summary>
-		<div s-menu-items role="menu">
+		<summary :id="triggerId" s-menu-trigger aria-haspopup="menu">
+			<slot name="trigger">{{ label }}</slot>
+		</summary>
+		<div s-menu-items role="menu" :aria-labelledby="triggerId">
 			<slot />
 		</div>
 	</details>

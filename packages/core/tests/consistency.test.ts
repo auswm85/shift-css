@@ -70,6 +70,7 @@ import {
 	type Script,
 	scriptOf,
 	splitTopLevel,
+	spreadAttributes,
 	type Tag,
 	tagProblems,
 } from './consistency/markup.ts';
@@ -183,6 +184,31 @@ const level = variant ?? 'accent';`;
 	expect(classes(`\`s-p-\${size}\``)).toHaveProperty('error');
 	expect(classes('format(className)')).toHaveProperty('error');
 	expect(classes('nope')).toHaveProperty('error');
+});
+
+test("only the props' own rest is a pass-through, and computed keys are resolved", () => {
+	const script = scriptOf(
+		`import { forwardRef } from 'react';
+const local = { className: 's-nope' };
+const copy = { ...local };
+const key = 's-tooltip-text';
+export const X = forwardRef(({ size, ...rest }: Props, ref) => null);`,
+		'x.tsx'
+	);
+	expect(classesIn('rest.className', script)).toEqual({ names: [] });
+	expect(classesIn('local.className', script)).toHaveProperty('error');
+	expect(spreadAttributes('rest', script)).toEqual({ attributes: [] });
+	expect(spreadAttributes('copy', script)).toEqual({
+		attributes: [{ name: 'className', expression: " 's-nope'" }],
+	});
+	const names = (code: string) => {
+		const result = spreadAttributes(code, script);
+		return 'error' in result ? result : result.attributes.map((item) => item.name);
+	};
+	expect(names("{[key]: 'Save'}")).toEqual(['s-tooltip-text']);
+	expect(names("{['s-tooltip']: 'Save'}")).toEqual(['s-tooltip']);
+	expect(names("{[name]: 'Save'}")).toHaveProperty('error');
+	expect(names(`{[\`s-\${part}\`]: 'Save'}`)).toHaveProperty('error');
 });
 
 test('the readers handle Vue defaults, framework rendering, @function and MDX comments', () => {

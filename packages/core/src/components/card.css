@@ -115,12 +115,14 @@
   --_card-border: oklch(0% 0 0 / 0);
 }
 
-/* A card that is also a surface keeps the card's look: [s-surface="raised"] would
-   otherwise replace its shadow, background and radius and add surface padding */
 [s-card][s-surface] {
   padding: 0;
-  background-color: var(--_card-bg);
   border-radius: var(--_card-radius);
+}
+
+[s-card][s-surface="raised"],
+[s-card][s-surface="floating"] {
+  background-color: var(--_card-bg);
   box-shadow: var(--_card-shadow);
 }
 

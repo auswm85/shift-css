@@ -553,11 +553,48 @@ function classProp(name: string, script: Script): boolean {
 	return declarations.length > 0 && declarations.every((item) => /^string\b/.test(item.type));
 }
 
+/**
+ * Is `...name` the rest of the props: { a, ...rest } = Astro.props, or a component's
+ * ({ a, ...rest }, ref) => …? An object literal { ...local } is not.
+ */
+function isPropsRest(name: string, script: Script): boolean {
+	const code = script.code;
+	for (const match of code.matchAll(new RegExp(`\\.\\.\\.${escapeName(name)}\\s*\\}`, 'g'))) {
+		const close = (match.index as number) + match[0].length - 1;
+		let open = close;
+		for (let depth = 0; open >= 0; open--) {
+			if (code[open] === '}') depth++;
+			else if (code[open] === '{' && --depth === 0) break;
+		}
+		if (open < 0) continue;
+		const after = code.slice(close + 1);
+		if (
+			/^\s*(?::[^=;]+)?=\s*(?:Astro\.props|props|\$attrs|\$props|useAttrs\(\))(?![\w$.])/.test(
+				after
+			)
+		) {
+			return true;
+		}
+		const before = code.slice(0, open);
+		if (!/\(\s*$/.test(before)) continue;
+		let end = close + 1;
+		for (let depth = 1; end < code.length && depth > 0; end++) {
+			if (code[end] === '(') depth++;
+			else if (code[end] === ')') depth--;
+		}
+		if (/^\s*(?::[^=;{]+)?=>/.test(code.slice(end)) || /function\s*[\w$]*\s*\(\s*$/.test(before)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** Objects holding what the user passed: props, Astro.props, $attrs, useAttrs(), `...rest` of props */
 function passthroughObjects(script: Script): Set<string> {
 	const names = new Set(['props', 'Astro.props', '$attrs']);
-	for (const match of script.code.matchAll(/\.\.\.([A-Za-z_$][\w$]*)\s*\}/g))
-		names.add(match[1] as string);
+	for (const match of script.code.matchAll(/\.\.\.([A-Za-z_$][\w$]*)\s*\}/g)) {
+		if (isPropsRest(match[1] as string, script)) names.add(match[1] as string);
+	}
 	for (const match of script.code.matchAll(
 		/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*useAttrs\(\)/g
 	)) {
@@ -689,6 +726,16 @@ export function classesOf(attribute: MarkupAttribute, script: Script): Classes {
 // SPREADS
 // =============================================================================
 
+/** The name a computed key [expression] gives: a string, or a const holding one */
+function keyName(expression: string, script: Script, depth = 0): string | null {
+	const trimmed = stripTypeSyntax(expression.trim());
+	const quoted = trimmed.match(/^(['"`])([^'"`$\\]*)\1$/);
+	if (quoted) return quoted[2] as string;
+	if (depth > 10 || !/^[A-Za-z_$][\w$]*$/.test(trimmed)) return null;
+	const value = constant(trimmed, script);
+	return typeof value === 'string' ? keyName(value, script, depth + 1) : null;
+}
+
 /**
  * The attributes a spread ({...attrs}, v-bind="attrs") sets. The user's own props passed
  * through set none of ours; an object literal or a const object is read; anything else is an
@@ -704,10 +751,7 @@ export function spreadAttributes(
 	if (/^(?:Astro\.props|props|\$attrs|\$props)$/.test(expression)) return { attributes: [] };
 	if (/^[A-Za-z_$][\w$]*$/.test(expression)) {
 		const id = escapeName(expression);
-		// The rest of a destructured props object: { a, ...rest } = Astro.props, ({ ...rest }, ref)
-		if (new RegExp(`\\.\\.\\.${id}\\s*\\}\\s*(?:=|,|\\))`).test(script.code)) {
-			return { attributes: [] };
-		}
+		if (isPropsRest(expression, script)) return { attributes: [] };
 		if (new RegExp(`\\b${id}\\s*=\\s*useAttrs\\(\\)`).test(script.code)) return { attributes: [] };
 		const value = constant(expression, script);
 		if (typeof value === 'string') return spreadAttributes(value, script, depth + 1);
@@ -732,11 +776,9 @@ export function spreadAttributes(
 		}
 		const [rawKey = '', ...rest] = splitTopLevel(trimmed, ':');
 		const key = rawKey.trim();
-		if (key.startsWith('[')) {
-			if (key.includes('s-')) return fail(`can't follow the computed key ${key}`);
-			continue;
-		}
-		const name = normalizeName(key.replace(/^['"]|['"]$/g, ''));
+		const literal = key.startsWith('[') ? keyName(key.slice(1, -1), script) : key;
+		if (literal === null) return fail(`can't follow the computed key ${key}`);
+		const name = normalizeName(literal.replace(/^['"]|['"]$/g, ''));
 		// Shorthand { variant } sets an attribute named variant
 		attributes.push({ name, expression: rest.length > 0 ? rest.join(':') : key });
 	}
