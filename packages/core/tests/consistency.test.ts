@@ -333,6 +333,7 @@ function skipBlock(source: string, start: number): number {
 	}
 	for (let i = start + 1; i < source.length; i++) {
 		if (source[i] === '\\') i++;
+		else if (open === '`' && source.startsWith('${', i)) i = skipBlock(source, i + 1) - 1;
 		else if (source[i] === open) return i + 1;
 	}
 	return source.length;
@@ -405,52 +406,106 @@ function findTags(source: string, file: string): Tag[] {
 }
 
 const CLASS_ATTRIBUTES = new Set(['class', 'className', 'class:list']);
-/** The strings in an expression. In template literals each `${…}` becomes \0. */
-const quotedStrings = (code: string) =>
-	[...code.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`/g)].map(
-		(match) => match[1] ?? match[2] ?? (match[3] as string).replace(/\$\{[^}]*\}/g, '\0')
-	);
-
 interface Classes {
 	names: string[];
 	error?: string;
 }
 
+const shiftClasses = (text: string) => text.split(/\s+/).filter((name) => name.startsWith('s-'));
+
 /**
- * s-* utility classes in class="…", className="…", class={…}, :class="…", class:list={…}.
- * A bound name is followed to its `const`; a `class`/`className` prop holds the user's own
- * classes. A class name built at runtime (`s-p-${size}`) can't be checked, so it is an error.
+ * The s-* classes a bound class expression can produce. Understands strings, template
+ * literals, `a ? b : c`, `a && b`, `a || b`, `a ?? b`, arrays, `{ 'class': condition }`
+ * objects, `const`s, and the user's own `class`/`className` prop (a pass-through, so none of
+ * ours). Anything else, and any class name built at runtime (`s-p-${size}`), is an error.
  */
-function classesOf(attribute: MarkupAttribute, source: string): Classes {
-	if (!CLASS_ATTRIBUTES.has(attribute.name)) return { names: [] };
-	const expression = attribute.expression?.trim();
-	if (expression === undefined) {
-		return {
-			names: (attribute.literal ?? '').split(/\s+/).filter((name) => name.startsWith('s-')),
-		};
+function classesIn(code: string, source: string, depth = 0): Classes {
+	const expression = code.trim();
+	const fail = (error: string): Classes => ({ names: [], error });
+	if (depth > 10) return fail(`can't follow "${expression}"`);
+	const inner = (part: string) => classesIn(part, source, depth + 1);
+	const merge = (parts: Classes[]): Classes =>
+		parts.find((part) => part.error) ?? { names: parts.flatMap((part) => part.names) };
+	if (['', 'undefined', 'null', 'true', 'false'].includes(expression)) return { names: [] };
+
+	const ternary = splitTernary(expression);
+	if (ternary && 'error' in ternary) return fail(ternary.error);
+	if (ternary) return merge([inner(ternary.whenTrue), inner(ternary.whenFalse)]);
+	for (const operator of ['??', '||']) {
+		const operands = splitTopLevel(expression, operator);
+		if (operands.length > 1) return merge(operands.map(inner));
 	}
-	const binding = `${attribute.name}={${expression}}`;
-	if (/^[A-Za-z_$][\w$]*$/.test(expression)) {
-		const name = expression.replace(/\$/g, '\\$');
-		const constant = stripComments(source).match(new RegExp(`\\bconst\\s+${name}\\s*=([^;]+);`));
-		if (constant) {
-			return classesOf({ name: attribute.name, expression: constant[1] as string }, source);
+	// In `a && b` only the last operand can be a class; the others are conditions
+	const conditions = splitTopLevel(expression, '&&');
+	if (conditions.length > 1) return inner(conditions[conditions.length - 1] as string);
+
+	const masked = maskNested(expression);
+	const wraps = (open: string, close: string) =>
+		expression.startsWith(open) && masked.indexOf(close) === masked.length - 1;
+	if (wraps('(', ')')) return inner(expression.slice(1, -1));
+	if (wraps('[', ']')) {
+		const items = splitTopLevel(expression.slice(1, -1), ',');
+		return merge(items.map((item) => inner(item.trim().replace(/^\.\.\./, ''))));
+	}
+	if (wraps('{', '}')) {
+		// { 's-a s-b': condition, plain: condition, [computed]: condition, ...spread }
+		const entries = splitTopLevel(expression.slice(1, -1), ',');
+		return merge(
+			entries.map((entry) => {
+				const key = (splitTopLevel(entry, ':')[0] as string).trim();
+				if (key.startsWith('...')) return inner(key.slice(3));
+				if (key.startsWith('[') && key.endsWith(']')) return inner(key.slice(1, -1));
+				if (/^[\w$]+$/.test(key)) return { names: [] }; // a bare key can't contain '-'
+				return inner(key);
+			})
+		);
+	}
+	const quoted = expression.match(/^'([^']*)'$|^"([^"]*)"$/);
+	if (quoted) return { names: shiftClasses((quoted[1] ?? quoted[2]) as string) };
+	if (expression.startsWith('`') && skipBlock(expression, 0) === expression.length) {
+		// Static text, with \0 where each ${…} goes; the ${…} parts are class expressions too
+		let text = '';
+		const parts: Classes[] = [];
+		for (let i = 1; i < expression.length - 1; i++) {
+			if (expression.startsWith('${', i)) {
+				const end = skipBlock(expression, i + 1);
+				parts.push(inner(expression.slice(i + 2, end - 1)));
+				text += '\0';
+				i = end - 1;
+			} else {
+				text += expression[i];
+			}
 		}
+		const built = text.split(/\s+/).find((token) => /\0/.test(token) && token.includes('s-'));
+		if (built) {
+			return fail(`"${built.replace(/\0/g, '…')}" is built at runtime; write the class names out`);
+		}
+		return merge([{ names: shiftClasses(text.replace(/\S*\0\S*/g, '')) }, ...parts]);
+	}
+	const identifier = expression.match(/^(?:(?:Astro\.)?props\.)?([A-Za-z_$][\w$]*)$/);
+	if (identifier) {
+		const name = (identifier[1] as string).replace(/\$/g, '\\$');
+		const constant = stripComments(source).match(new RegExp(`\\bconst\\s+${name}\\s*=([^;]+);`));
+		if (constant && identifier[0] === identifier[1]) return inner(constant[1] as string);
+		// The user's own classes: `class: className` in Astro, or a string prop
 		const prop = new RegExp(
 			`(?<![\\w$.])(?:class(?:Name)?\\s*:\\s*${name}(?![\\w$])|${name}\\??:\\s*string\\b)`
 		);
 		if (prop.test(source)) return { names: [] };
-		return { names: [], error: `can't follow ${binding}` };
 	}
-	const tokens = quotedStrings(expression).join(' ').split(/\s+/);
-	const built = tokens.find((token) => token.includes('\0') && token.includes('s-'));
-	if (built) {
-		return {
-			names: [],
-			error: `${binding} builds "${built.replace(/\0/g, '…')}" at runtime; write out the class names so they can be checked`,
-		};
-	}
-	return { names: tokens.filter((token) => token.startsWith('s-') && !token.includes('\0')) };
+	return fail(`can't follow "${expression}"`);
+}
+
+/** s-* utility classes in class="…", className="…", class={…}, :class="…", class:list={…} */
+function classesOf(attribute: MarkupAttribute, source: string): Classes {
+	if (!CLASS_ATTRIBUTES.has(attribute.name)) return { names: [] };
+	if (attribute.expression === undefined) return { names: shiftClasses(attribute.literal ?? '') };
+	const result = classesIn(attribute.expression, source);
+	if (!result.error) return result;
+	return {
+		names: [],
+		error: `can't check ${attribute.name}={${attribute.expression.trim()}}: ${result.error}`,
+	};
 }
 
 /**
@@ -475,6 +530,40 @@ function maskNested(code: string): string {
 		}
 	}
 	return masked;
+}
+
+/** Split `code` at each `separator` outside strings and brackets. */
+function splitTopLevel(code: string, separator: string): string[] {
+	const masked = maskNested(code);
+	const parts: string[] = [];
+	let start = 0;
+	for (let i = masked.indexOf(separator); i >= 0; i = masked.indexOf(separator, start)) {
+		parts.push(code.slice(start, i));
+		start = i + separator.length;
+	}
+	parts.push(code.slice(start));
+	return parts;
+}
+
+/** `condition ? whenTrue : whenFalse` at the top level of `code`, or null if there is none. */
+function splitTernary(
+	code: string
+): { condition: string; whenTrue: string; whenFalse: string } | { error: string } | null {
+	const masked = maskNested(code);
+	const question = masked.search(/\?(?![?.])/);
+	if (question <= 0 || masked[question - 1] === '?') return null;
+	let nested = 0;
+	let colon = -1;
+	for (let i = question + 1; i < masked.length && colon < 0; i++) {
+		if (masked[i] === '?' && masked[i + 1] !== '?' && masked[i + 1] !== '.') nested++;
+		else if (masked[i] === ':' && nested-- === 0) colon = i;
+	}
+	if (colon < 0) return { error: 'unbalanced ternary' };
+	return {
+		condition: code.slice(0, question).trim(),
+		whenTrue: code.slice(question + 1, colon),
+		whenFalse: code.slice(colon + 1),
+	};
 }
 
 type Evaluation = { values: string[] } | { error: string };
@@ -528,17 +617,10 @@ function expressionValues(
 	};
 
 	// cond ? a : b (lowest precedence, so split on it first)
-	const question = masked.search(/\?(?![?.])/);
-	if (question > 0 && masked[question - 1] !== '?') {
-		let nested = 0;
-		let colon = -1;
-		for (let i = question + 1; i < masked.length && colon < 0; i++) {
-			if (masked[i] === '?' && masked[i + 1] !== '?' && masked[i + 1] !== '.') nested++;
-			else if (masked[i] === ':' && nested-- === 0) colon = i;
-		}
-		if (colon < 0) return { error: 'unbalanced ternary' };
-		const condition = code.slice(0, question).trim();
-		const [whenTrue, whenFalse] = [code.slice(question + 1, colon), code.slice(colon + 1)];
+	const ternary = splitTernary(code);
+	if (ternary && 'error' in ternary) return ternary;
+	if (ternary) {
+		const { condition, whenTrue, whenFalse } = ternary;
 		if (IDENTIFIER.test(condition)) return union(evaluate(whenTrue), evaluate(whenFalse));
 		const compare = condition.match(COMPARISON);
 		if (!compare) return { error: `can't follow the condition "${condition}"` };
