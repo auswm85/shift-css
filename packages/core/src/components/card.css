@@ -122,7 +122,6 @@
   background-color: var(--_card-bg);
   border-radius: var(--_card-radius);
   box-shadow: var(--_card-shadow);
-  color: var(--s-text-primary);
 }
 
 /* Floating card (high elevation) */
