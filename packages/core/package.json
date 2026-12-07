@@ -60,6 +60,7 @@
     "test:visual:all": "playwright test tests/e2e/*.visual.ts",
     "test:a11y": "playwright test --project=accessibility",
     "test:contrast": "playwright test --project=contrast",
+    "test:render": "playwright test --project=templates",
     "test:update-snapshots": "playwright test --update-snapshots",
     "serve-fixtures": "bun run scripts/serve-fixtures.ts"
   },

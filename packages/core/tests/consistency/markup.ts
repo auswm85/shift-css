@@ -736,8 +736,8 @@ function keyName(expression: string, script: Script, depth = 0): string | null {
 
 /**
  * The attributes a spread ({...attrs}, v-bind="attrs") sets. The user's own props passed
- * through set none of ours; an object literal or a const object is read; anything else is an
- * error.
+ * through set none of ours; an object literal, a const object or a choice between them
+ * (cond ? {…} : {…}) is read; anything else is an error.
  */
 export function spreadAttributes(
 	code: string,
@@ -746,7 +746,31 @@ export function spreadAttributes(
 ): { attributes: MarkupAttribute[] } | { error: string } {
 	const expression = stripTypeSyntax(code);
 	if (depth > 10) return fail(`can't follow the spread "${expression}"`);
-	if (/^(?:Astro\.props|props|\$attrs|\$props)$/.test(expression)) return { attributes: [] };
+	if (/^(?:Astro\.props|props|\$attrs|\$props|undefined|null)$/.test(expression)) {
+		return { attributes: [] };
+	}
+	const branches = splitTernary(expression);
+	if (branches && 'error' in branches) return fail(`can't follow the spread "${expression}"`);
+	if (branches) {
+		const whenTrue = spreadAttributes(branches.whenTrue, script, depth + 1);
+		if ('error' in whenTrue) return whenTrue;
+		const whenFalse = spreadAttributes(branches.whenFalse, script, depth + 1);
+		if ('error' in whenFalse) return whenFalse;
+		const valueIn = (list: MarkupAttribute[], name: string) =>
+			[...list]
+				.reverse()
+				.find((item) => item.name === name)
+				?.expression?.trim() ?? 'undefined';
+		const names = new Set(
+			[...whenTrue.attributes, ...whenFalse.attributes].map((item) => item.name)
+		);
+		return {
+			attributes: [...names].map((name) => ({
+				name,
+				expression: `${branches.condition} ? ${valueIn(whenTrue.attributes, name)} : ${valueIn(whenFalse.attributes, name)}`,
+			})),
+		};
+	}
 	if (/^[A-Za-z_$][\w$]*$/.test(expression)) {
 		const id = escapeName(expression);
 		if (isPropsRest(expression, script)) return { attributes: [] };

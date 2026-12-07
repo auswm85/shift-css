@@ -132,6 +132,7 @@ attribute, and templates/docs that list variants. Removing one means the same in
 bun run test                                  # unit + consistency (packages/core), then CLI tests
 cd packages/core && bun run test:a11y         # axe accessibility (Playwright)
 cd packages/core && bun run test:contrast     # color contrast (Playwright)
+cd packages/core && bun run test:render       # templates mounted in a browser (Playwright)
 bun run test:docker                           # visual regression, the only reliable way
 bun run test:docker:update                    # regenerate visual snapshots
 ```

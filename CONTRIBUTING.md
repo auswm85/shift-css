@@ -165,6 +165,7 @@ cd packages/core
 bun run test:e2e         # All Playwright projects
 bun run test:a11y        # Accessibility
 bun run test:contrast    # Color contrast
+bun run test:render      # Templates mounted in a browser
 
 # Visual regression: run in Docker (from the repo root) so snapshots match CI
 bun run test:docker
@@ -395,6 +396,9 @@ bun run test:a11y
 
 # Contrast validation
 bun run test:contrast
+
+# Templates mounted in a browser
+bun run test:render
 ```
 
 Only Linux Chrome snapshots are committed. To compare against or regenerate them, use
