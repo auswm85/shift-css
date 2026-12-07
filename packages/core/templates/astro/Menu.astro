@@ -2,47 +2,34 @@
 /**
  * Menu Component
  *
- * Dropdown menu container. Use with popover or JavaScript for visibility control.
- * Requires either aria-label or aria-labelledby for accessibility.
+ * Dropdown menu on native <details>: the label opens it, the slot holds its items.
+ * Put richer trigger content in slot="trigger".
  *
  * @example
- * <Menu aria-label="Actions menu">
- *   <MenuItem>Action 1</MenuItem>
- *   <MenuDivider />
- *   <MenuItem>Action 2</MenuItem>
+ * <Menu label="Options ▾">
+ *   <button s-menu-item role="menuitem">Edit</button>
+ *   <hr s-menu-divider />
+ *   <button s-menu-item s-danger role="menuitem">Delete</button>
  * </Menu>
+ * <Menu label="More" position="top-end">…</Menu>
  */
 
 export interface Props {
-	/** Accessible label for the menu */
-	'aria-label'?: string;
-	/** ID of element that labels the menu */
-	'aria-labelledby'?: string;
+	/** What the trigger shows */
+	label: string;
+	/** Where the menu opens, relative to its trigger (default: below, start-aligned) */
+	position?: 'end' | 'top' | 'top-end';
 	/** Additional classes */
 	class?: string;
 }
 
-const {
-	'aria-label': ariaLabel,
-	'aria-labelledby': ariaLabelledby,
-	class: className,
-	...rest
-} = Astro.props;
-
-if (!ariaLabel && !ariaLabelledby) {
-	console.warn('[Menu] Accessibility warning: Menu requires either aria-label or aria-labelledby');
-}
+const { label, position, class: className, ...rest } = Astro.props;
+const triggerId = `menu-trigger-${crypto.randomUUID()}`;
 ---
 
-{(ariaLabel || ariaLabelledby) && (
-	<div
-		s-menu
-		role="menu"
-		aria-label={ariaLabel}
-		aria-labelledby={ariaLabelledby}
-		class={className}
-		{...rest}
-	>
+<details s-menu={position ?? ''} class={className} {...rest}>
+	<summary id={triggerId} s-menu-trigger aria-haspopup="menu"><slot name="trigger">{label}</slot></summary>
+	<div s-menu-items role="menu" aria-labelledby={triggerId}>
 		<slot />
 	</div>
-)}
+</details>

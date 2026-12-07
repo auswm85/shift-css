@@ -10,6 +10,8 @@
 export interface SkipLinkProps {
 	/** Element ID to skip to (e.g., "#main") */
 	href?: string;
+	/** Colors (default: primary) */
+	variant?: 'secondary' | 'contrast';
 }
 
 withDefaults(defineProps<SkipLinkProps>(), {
@@ -18,7 +20,7 @@ withDefaults(defineProps<SkipLinkProps>(), {
 </script>
 
 <template>
-	<a s-skip-link :href="href">
+	<a :s-skip-link="variant ?? ''" :href="href">
 		<slot>Skip to main content</slot>
 	</a>
 </template>

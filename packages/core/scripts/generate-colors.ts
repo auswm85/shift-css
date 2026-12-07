@@ -6,7 +6,7 @@
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -222,7 +222,7 @@ function generateShadowTokens(): string[] {
 	];
 }
 
-function generateTokensCSS(): string {
+export function generateTokensCSS(): string {
 	const colors = loadJson<ColorTokens>('colors.json');
 	const semantic = loadJson<SemanticTokens>('semantic.json');
 	const spacing = loadJson<SpacingTokens>('spacing.json');
@@ -298,4 +298,6 @@ function main(): void {
 	console.log('Token generation complete!');
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main();
+}

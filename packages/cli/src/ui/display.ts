@@ -137,7 +137,7 @@ export function showNextSteps(result: InitResult): void {
 
 	// Step 3: Mode-specific guidance
 	if (result.mode === 'hybrid' && result.detectedFrameworks?.length) {
-		console.log(`  3. Uncomment your framework imports in the @layer legacy block`);
+		console.log(`  3. Uncomment the @import … layer(legacy) lines for your existing CSS`);
 		console.log(`  4. Start using Shift CSS components alongside your existing code`);
 	} else {
 		console.log(`  3. Start using Shift CSS components and utilities`);

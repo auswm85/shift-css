@@ -108,7 +108,7 @@ Configuration file storing your project settings:
 {
   "hues": {
     "primary": 260,
-    "secondary": 280,
+    "secondary": 320,
     "accent": 45,
     "neutral": 260
   },
@@ -123,12 +123,29 @@ Configuration file storing your project settings:
 ### Stylesheet (Greenfield mode)
 
 ```css
-@layer shift.tokens, shift.base, shift.components, shift.utilities;
+/**
+ * Shift CSS Entry Point
+ * Initialized by shift-css init
+ *
+ * Layer order (lowest → highest priority):
+ * 1. shift.reset  - Modern reset and base styles
+ * 2. shift.tokens - Design tokens (colors, spacing, typography)
+ * 3. shift.core   - UI components
+ * 4. shift.utils  - Utility attributes and classes
+ * 5. (unlayered)  - Your custom styles (always win)
+ */
 
-@import "@shift-css/core/tokens";
-@import "@shift-css/core/base";
-@import "@shift-css/core/components";
-@import "@shift-css/core/utilities";
+@layer shift.reset, shift.tokens, shift.core, shift.utils;
+
+@import "@shift-css/core";
+
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
+}
 
 /* Your custom styles below */
 ```
@@ -136,16 +153,32 @@ Configuration file storing your project settings:
 ### Stylesheet (Hybrid mode)
 
 ```css
-@layer legacy, shift.tokens, shift.base, shift.components, shift.utilities;
+/**
+ * Shift CSS Entry Point
+ * Initialized by shift-css init
+ *
+ * Layer order (lowest → highest priority):
+ * 1. legacy       - Your existing frameworks
+ * 2. shift.reset  - Modern reset and base styles
+ * 3. shift.tokens - Design tokens (colors, spacing, typography)
+ * 4. shift.core   - UI components
+ * 5. shift.utils  - Utility attributes and classes
+ * 6. (unlayered)  - Your custom styles (always win)
+ */
 
-@import "@shift-css/core/tokens";
-@import "@shift-css/core/base";
-@import "@shift-css/core/components";
-@import "@shift-css/core/utilities";
+@layer legacy, shift.reset, shift.tokens, shift.core, shift.utils;
 
-/* Legacy framework imports - add your existing CSS here */
-@layer legacy {
-  /* @import "bootstrap/dist/css/bootstrap.min.css"; */
+/* Your existing CSS, in the legacy layer: uncomment and adjust the paths */
+/* @import "./bootstrap.min.css" layer(legacy); */
+
+@import "@shift-css/core";
+
+/* Your brand colors: every palette is generated from these hues */
+:root {
+  --shift-hue-primary: 260;
+  --shift-hue-secondary: 320;
+  --shift-hue-accent: 45;
+  --shift-hue-neutral: 260;
 }
 
 /* Your custom styles below */
@@ -159,7 +192,7 @@ For new projects without existing CSS frameworks. Shift CSS has full control ove
 
 ### Hybrid
 
-For projects with existing CSS (Bootstrap, Tailwind, etc.). The `@layer legacy` block gives existing styles the lowest specificity, so Shift CSS can override them without `!important`.
+For projects with existing CSS (Bootstrap, Tailwind, etc.). Your existing CSS is imported into a `legacy` layer, the lowest in the cascade, so Shift CSS overrides it without `!important`.
 
 ## Framework Detection
 

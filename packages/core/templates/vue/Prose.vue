@@ -12,13 +12,17 @@
 export interface ProseProps {
 	/** Prose size */
 	size?: 'sm' | 'lg';
+	/** Remove the reading-width limit */
+	full?: boolean;
 }
 
-defineProps<ProseProps>();
+withDefaults(defineProps<ProseProps>(), {
+	full: false,
+});
 </script>
 
 <template>
-	<div s-prose :s-size="size">
+	<div :s-prose="full ? 'full' : ''" :s-size="size">
 		<slot />
 	</div>
 </template>

@@ -1,0 +1,26 @@
+provider:
+  name: anthropic
+  model: claude-sonnet-5-5
+
+defaults:
+  level: 2
+
+rules:
+  focus:
+    - code-quality
+    - security
+    - accessibility
+  content: |
+    Skip minor style nitpicks.
+  ignore_patterns:
+    - "*.snap"
+    - "*.png"
+    - "**/dist/**"
+    - "**/node_modules/**"
+    - "bun.lock"
+
+github:
+  request_changes_on: error
+  auto_approve: no_errors
+  comment_style: inline
+  include_suggestions: true

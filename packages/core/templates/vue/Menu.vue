@@ -1,41 +1,40 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue';
+import { useId } from 'vue';
 
 /**
  * Menu Component
  *
- * Requires either aria-label or aria-labelledby for accessibility.
+ * Dropdown menu on native <details>: the label opens it, the default slot holds its items.
+ * Put richer trigger content in the "trigger" slot.
  *
  * @example
- * <Menu aria-label="Actions menu">
- *   <a s-menu-item href="#">Item 1</a>
- *   <a s-menu-item href="#">Item 2</a>
+ * <Menu label="Options ▾">
+ *   <button s-menu-item role="menuitem">Edit</button>
+ *   <hr s-menu-divider />
+ *   <button s-menu-item s-danger role="menuitem">Delete</button>
  * </Menu>
+ * <Menu label="More" position="top-end">…</Menu>
  */
 
 export interface MenuProps {
-	/** Menu size */
-	size?: 'sm' | 'lg';
-	/** Accessible label for the menu */
-	ariaLabel?: string;
-	/** ID of element that labels the menu */
-	ariaLabelledby?: string;
+	/** What the trigger shows */
+	label: string;
+	/** Where the menu opens, relative to its trigger (default: below, start-aligned) */
+	position?: 'end' | 'top' | 'top-end';
 }
 
-const props = defineProps<MenuProps>();
+defineProps<MenuProps>();
 
-const hasAccessibleName = computed(() => props.ariaLabel || props.ariaLabelledby);
-
-onMounted(() => {
-	if (!hasAccessibleName.value) {
-		console.warn('[Menu] Accessibility warning: Menu requires either aria-label or aria-labelledby');
-	}
-});
+const triggerId = useId();
 </script>
 
 <template>
-	<div v-if="hasAccessibleName" s-menu :s-size="size" role="menu" :aria-label="ariaLabel"
-		:aria-labelledby="ariaLabelledby">
-		<slot />
-	</div>
+	<details :s-menu="position ?? ''">
+		<summary :id="triggerId" s-menu-trigger aria-haspopup="menu">
+			<slot name="trigger">{{ label }}</slot>
+		</summary>
+		<div s-menu-items role="menu" :aria-labelledby="triggerId">
+			<slot />
+		</div>
+	</details>
 </template>

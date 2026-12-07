@@ -134,6 +134,23 @@ The `s-card` attribute provides a structured container for content with optional
 | `s-card-media`    | Image/media container |
 | `s-card-title`    | Card title text       |
 | `s-card-subtitle` | Subtitle/description  |
+| `s-card-actions`  | Row of buttons/links  |
+| `s-card-icon`     | Large icon or emoji   |
+
+A feature card centers its text and uses larger padding; put an `s-card-icon` above the title and `s-card-actions` at the end:
+
+```html
+<article s-card="feature">
+  <div s-card-body>
+    <div s-card-icon aria-hidden="true">⚡</div>
+    <h3 s-card-title>Fast by default</h3>
+    <p s-card-subtitle>Zero runtime, no JavaScript.</p>
+    <div s-card-actions>
+      <a s-btn="primary" href="/docs">Get started</a>
+    </div>
+  </div>
+</article>
+```
 
 ## Examples
 
@@ -247,6 +264,8 @@ Cards use CSS custom properties for consistent styling:
 | `s-card-media`    | Media container   | N/A                                                 |
 | `s-card-title`    | Title element     | N/A                                                 |
 | `s-card-subtitle` | Subtitle element  | N/A                                                 |
+| `s-card-actions`  | Actions row       | N/A                                                 |
+| `s-card-icon`     | Icon element      | N/A                                                 |
 | `s-interactive`   | Hover lift effect | Boolean                                             |
 | `s-horizontal`    | Horizontal layout | Boolean                                             |
 | `s-link`          | Link overlay      | Boolean                                             |

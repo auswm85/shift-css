@@ -182,10 +182,10 @@ For enhanced accessibility, add ARIA attributes:
 
 ```html
 <details s-menu>
-  <summary s-menu-trigger s-btn="secondary" aria-haspopup="menu">
+  <summary id="options-trigger" s-menu-trigger s-btn="secondary" aria-haspopup="menu">
     Options ▾
   </summary>
-  <div s-menu-items role="menu">
+  <div s-menu-items role="menu" aria-labelledby="options-trigger">
     <button s-menu-item role="menuitem">Edit</button>
     <button s-menu-item role="menuitem">Delete</button>
   </div>

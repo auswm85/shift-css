@@ -69,11 +69,12 @@ Shift CSS uses **semantic attribute selectors** for structural layout patterns. 
 
 ### Flex Wrap
 
-Use space-separated values to add wrap:
+Use `wrap` or `nowrap` on their own. They can't be combined with direction or pattern values,
+because those match the whole attribute (`s-flex="col wrap"` is not a column):
 
 ```html
-<div s-flex="row wrap">Wrapping flex row</div>
-<div s-flex="col nowrap">Non-wrapping column</div>
+<div s-flex="wrap">Wrapping flex row</div>
+<div s-flex="nowrap">Non-wrapping flex row</div>
 ```
 
 ### Alignment Modifiers
@@ -107,6 +108,20 @@ Combine with alignment attributes for fine control:
 | `s-items="center"` | `center` |
 | `s-items="baseline"` | `baseline` |
 | `s-items="stretch"` | `stretch` |
+
+When items wrap onto several lines, `s-content` aligns the lines (`align-content`):
+
+```html
+<div s-flex="wrap" s-content="between" style="height: 20rem">…</div>
+```
+
+| Attribute | CSS Value |
+|-----------|-----------|
+| `s-content="start"` | `flex-start` |
+| `s-content="end"` | `flex-end` |
+| `s-content="center"` | `center` |
+| `s-content="between"` | `space-between` |
+| `s-content="around"` | `space-around` |
 
 ### Flex Item Classes
 

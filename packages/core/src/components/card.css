@@ -115,6 +115,17 @@
   --_card-border: oklch(0% 0 0 / 0);
 }
 
+[s-card][s-surface] {
+  padding: 0;
+  border-radius: var(--_card-radius);
+}
+
+[s-card][s-surface="raised"],
+[s-card][s-surface="floating"] {
+  background-color: var(--_card-bg);
+  box-shadow: var(--_card-shadow);
+}
+
 /* Floating card (high elevation) */
 [s-card][s-surface="floating"] {
   --_card-shadow: var(--s-shadow-xl);

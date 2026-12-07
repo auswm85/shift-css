@@ -4,12 +4,14 @@
  *
  * @example
  * <Surface>Default surface</Surface>
- * <Surface depth="raised">Raised surface</Surface>
+ * <Surface variant="raised">Raised surface</Surface>
  * <Surface bordered interactive>Interactive bordered surface</Surface>
  */
 
 export interface SurfaceProps {
-	/** Surface depth */
+	/** Surface variant (depth or color) */
+	variant?: 'flat' | 'sunken' | 'raised' | 'floating' | 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'danger';
+	/** @deprecated Use `variant` */
 	depth?: 'raised' | 'floating';
 	/** Show border */
 	bordered?: boolean;
@@ -24,7 +26,8 @@ withDefaults(defineProps<SurfaceProps>(), {
 </script>
 
 <template>
-	<div :s-surface="depth" :s-bordered="bordered || undefined" :s-interactive="interactive || undefined">
+	<div :s-surface="variant ?? depth ?? ''" :s-bordered="bordered ? '' : undefined"
+		:s-interactive="interactive ? '' : undefined">
 		<slot />
 	</div>
 </template>

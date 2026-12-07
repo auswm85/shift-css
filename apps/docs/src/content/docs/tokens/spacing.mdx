@@ -54,30 +54,28 @@ Shift CSS uses a consistent spacing scale based on `rem` units:
 
 ## Component Spacing
 
-Components use spacing tokens for internal consistency:
+Components use spacing tokens for internal consistency. Cards expose their padding as a custom property:
 
 ```css
 [s-card] {
-  --_padding: var(--s-space-4);
+  --_card-padding: var(--s-space-4);
 }
+```
 
-[s-btn] {
-  --_padding-x: var(--s-space-4);
-  --_padding-y: var(--s-space-2);
-}
+Buttons and inputs change their padding with `s-size`, so a `padding` override would also undo their sizes:
 
-[s-input] {
-  --_padding-x: var(--s-space-3);
-  --_padding-y: var(--s-space-2);
-}
+```html
+<button s-btn="primary" s-size="lg">Large</button>
+<input s-input s-size="sm" />
 ```
 
 ## Container Width
 
+`s-container` reads `--s-container-max` (default `80rem`, 1280px) and pads its sides with `--s-space-4`:
+
 ```css
 :root {
-  --s-container-max: 80rem;  /* 1280px */
-  --s-container-padding: var(--s-space-4);
+  --s-container-max: 90rem;
 }
 ```
 

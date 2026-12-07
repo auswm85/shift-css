@@ -30,19 +30,15 @@ Fluid typography that scales with viewport:
 
 | Token | Min Size | Max Size | Class |
 |-------|----------|----------|-------|
-| `--s-text-xs` | 0.75rem | 0.75rem | `.s-text-xs` |
-| `--s-text-sm` | 0.875rem | 0.875rem | `.s-text-sm` |
-| `--s-text-base` | 1rem | 1rem | `.s-text-base` |
-| `--s-text-lg` | 1.125rem | 1.125rem | `.s-text-lg` |
-| `--s-text-xl` | 1.25rem | 1.25rem | `.s-text-xl` |
-| `--s-text-2xl` | 1.5rem | 1.5rem | `.s-text-2xl` |
-| `--s-text-3xl` | 1.875rem | 1.875rem | `.s-text-3xl` |
-| `--s-text-4xl` | 2.25rem | 2.25rem | `.s-text-4xl` |
-| `--s-text-5xl` | 3rem | 3rem | `.s-text-5xl` |
-| `--s-text-6xl` | 3.75rem | 3.75rem | `.s-text-6xl` |
-| `--s-text-7xl` | 4.5rem | 4.5rem | `.s-text-7xl` |
-| `--s-text-8xl` | 6rem | 6rem | `.s-text-8xl` |
-| `--s-text-9xl` | 8rem | 8rem | `.s-text-9xl` |
+| `--s-text-xs` | 0.6875rem | 0.75rem | `.s-text-xs` |
+| `--s-text-sm` | 0.8125rem | 0.875rem | `.s-text-sm` |
+| `--s-text-base` | 0.9375rem | 1rem | `.s-text-base` |
+| `--s-text-lg` | 1.0625rem | 1.125rem | `.s-text-lg` |
+| `--s-text-xl` | 1.1875rem | 1.25rem | `.s-text-xl` |
+| `--s-text-2xl` | 1.4375rem | 1.5rem | `.s-text-2xl` |
+| `--s-text-3xl` | 1.75rem | 1.875rem | `.s-text-3xl` |
+| `--s-text-4xl` | 2.125rem | 2.25rem | `.s-text-4xl` |
+| `--s-text-5xl` | 2.75rem | 3rem | `.s-text-5xl` |
 
 ### Using Font Size Tokens
 
@@ -165,11 +161,11 @@ code, pre {
 
 ### Base Size
 
-Changing the base size affects all relative typography:
+The text tokens are in `rem`, so the root font size scales all of them. The default is fluid (15px on small screens to 16px); set your own on `html`:
 
 ```css
-:root {
-  --s-font-base: 1.125rem;  /* Larger base (18px) */
+html {
+  font-size: 1.125rem; /* 18px base */
 }
 ```
 

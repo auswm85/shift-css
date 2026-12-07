@@ -109,6 +109,14 @@ Combine inputs with addons for prefixes or suffixes:
 </div>`}
 />
 
+### Auto-growing Textarea
+
+Add `s-autosize` to a textarea to let it grow with its content, from 3 to 20 lines, in browsers that support `field-sizing: content`. Others keep a fixed height without a resize handle.
+
+```html
+<textarea s-input s-autosize id="notes"></textarea>
+```
+
 ## Checkbox, Radio & Toggle
 
 <Demo
@@ -220,6 +228,7 @@ Combine inputs with addons for prefixes or suffixes:
 | `s-toggle`      | Toggle switch wrapper | `<label s-toggle>`      |
 | `s-input-group` | Input with addons     | `<div s-input-group>`   |
 | `s-input-addon` | Addon element         | `<span s-input-addon>`  |
+| `s-autosize`    | Auto-growing textarea | `<textarea s-input s-autosize>` |
 
 ## Customization Examples
 
@@ -227,7 +236,7 @@ Combine inputs with addons for prefixes or suffixes:
 
 ```css
 [s-input] {
-  --_radius: var(--s-radius-full);
+  --_input-radius: var(--s-radius-full);
 }
 ```
 

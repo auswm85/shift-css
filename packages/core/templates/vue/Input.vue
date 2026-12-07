@@ -13,8 +13,8 @@ export interface InputProps {
 	size?: 'sm' | 'lg';
 	/** Input type */
 	type?: string;
-	/** Error state */
-	error?: boolean;
+	/** Invalid state (sets aria-invalid); a message string also counts as invalid */
+	error?: boolean | string;
 	/** Model value for v-model */
 	modelValue?: string;
 }
@@ -34,6 +34,6 @@ function handleInput(event: Event) {
 </script>
 
 <template>
-	<input s-input :s-size="size" :type="type" :aria-invalid="error || undefined" :value="modelValue"
+	<input s-input :s-size="size" :type="type" :aria-invalid="error ? 'true' : undefined" :value="modelValue"
 		@input="handleInput" />
 </template>

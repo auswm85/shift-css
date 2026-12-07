@@ -11,6 +11,8 @@
 export interface Props {
 	/** Surface variant (depth) */
 	variant?: 'flat' | 'sunken' | 'raised' | 'floating' | 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'danger';
+	/** @deprecated Use `variant` */
+	depth?: 'raised' | 'floating';
 	/** Show border */
 	bordered?: boolean;
 	/** Interactive (hoverable) */
@@ -23,6 +25,7 @@ export interface Props {
 
 const {
 	variant,
+	depth,
 	bordered = false,
 	interactive = false,
 	as: Element = 'div',
@@ -32,9 +35,9 @@ const {
 ---
 
 <Element
-	s-surface={variant}
-	s-bordered={bordered || undefined}
-	s-interactive={interactive || undefined}
+	s-surface={variant ?? depth ?? ''}
+	s-bordered={bordered ? '' : undefined}
+	s-interactive={interactive ? '' : undefined}
 	class={className}
 	{...rest}
 >

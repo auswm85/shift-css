@@ -80,18 +80,25 @@ document.documentElement.style.colorScheme = 'dark';
 | `--s-surface-raised` | neutral-100 | neutral-900 | Cards, modals |
 | `--s-surface-sunken` | neutral-200 | neutral-800 | Inputs, wells |
 | `--s-text-primary` | neutral-900 | neutral-50 | Main text |
-| `--s-text-secondary` | neutral-600 | neutral-400 | Muted text |
+| `--s-text-secondary` | neutral-700 | neutral-300 | Muted text |
 | `--s-border-default` | neutral-200 | neutral-800 | Borders |
 
 ## Auto-Contrast Text
 
-Button components automatically calculate readable text color using OKLCH relative color syntax:
+Buttons pick a readable text color from their background with OKLCH relative color syntax, and use `contrast-color()` where the browser supports it:
+
+```css
+[s-btn] {
+  /* Light text on dark backgrounds, dark text on light ones (lightness threshold 0.55) */
+  color: oklch(from var(--_btn-bg) clamp(0.15, calc((0.55 - l) * 1000 + 0.15), 0.95) 0 0);
+}
+```
+
+Set `--_btn-bg` and the text color follows:
 
 ```css
 [s-btn="primary"] {
-  --_bg: var(--s-primary-500);
-  /* Auto-contrast: light text on dark bg, dark text on light bg */
-  --_color: oklch(from var(--_bg) calc(l < 0.6 ? 0.98 : 0.15) 0.01 h);
+  --_btn-bg: var(--s-primary-500);
 }
 ```
 

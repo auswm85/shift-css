@@ -9,7 +9,7 @@
  * <Button variant="primary">Primary</Button>
  * <Button variant="secondary" size="lg">Large Secondary</Button>
  * <Button variant="ghost" disabled>Disabled Ghost</Button>
- * <Button icon aria-label="Close"><CloseIcon /></Button>
+ * <Button icon aria-label="Close">×</Button>
  */
 
 export interface Props {
@@ -47,9 +47,9 @@ const {
 <button
 	s-btn={variant}
 	s-size={size}
-	s-icon={icon || undefined}
-	s-block={block || undefined}
-	s-loading={loading || undefined}
+	s-icon={icon ? '' : undefined}
+	s-block={block ? '' : undefined}
+	s-loading={loading ? '' : undefined}
 	type={type}
 	disabled={disabled || loading}
 	aria-busy={loading || undefined}

@@ -14,6 +14,8 @@
 export interface Props {
 	/** Prose size */
 	size?: 'sm' | 'lg';
+	/** Remove the reading-width limit */
+	full?: boolean;
 	/** HTML element to render */
 	as?: 'div' | 'article' | 'section';
 	/** Additional classes */
@@ -22,6 +24,7 @@ export interface Props {
 
 const {
 	size,
+	full = false,
 	as: Element = 'div',
 	class: className,
 	...rest
@@ -29,7 +32,7 @@ const {
 ---
 
 <Element
-	s-prose
+	s-prose={full ? 'full' : ''}
 	s-size={size}
 	class={className}
 	{...rest}

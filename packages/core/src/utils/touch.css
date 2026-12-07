@@ -18,7 +18,7 @@
    }
 */
 
-[s-safe-inset] {
+[s-safe-inset=""] {
 	padding-top: max(var(--s-safe-padding-top, 0px), env(safe-area-inset-top, 0px));
 	padding-right: max(var(--s-safe-padding-right, 0px), env(safe-area-inset-right, 0px));
 	padding-bottom: max(var(--s-safe-padding-bottom, 0px), env(safe-area-inset-bottom, 0px));

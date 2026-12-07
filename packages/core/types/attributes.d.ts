@@ -20,7 +20,7 @@ export type ShiftButtonVariant =
 	| 'success'
 	| 'warning';
 
-/** Badge variants */
+/** Badge variants (a bare s-badge is the neutral default) */
 export type ShiftBadgeVariant =
 	| 'primary'
 	| 'secondary'
@@ -30,24 +30,45 @@ export type ShiftBadgeVariant =
 	| 'danger'
 	| 'outline'
 	| 'outline-primary'
-	| 'outline-secondary'
 	| 'outline-success'
 	| 'outline-warning'
 	| 'outline-danger';
 
-/** Surface variants */
-export type ShiftSurfaceVariant = 'raised' | 'sunken' | 'overlay';
+/** Surface variants (depth and color) */
+export type ShiftSurfaceVariant =
+	| 'sunken'
+	| 'flat'
+	| 'raised'
+	| 'floating'
+	| 'primary'
+	| 'secondary'
+	| 'accent'
+	| 'success'
+	| 'warning'
+	| 'danger';
 
-/** Modal position variants */
-export type ShiftModalPosition = 'center' | 'top' | 'bottom' | 'left' | 'right' | 'fullscreen';
+/** Card variants */
+export type ShiftCardVariant = 'flat' | 'elevated' | 'outline' | 'feature';
+
+/** Modal position variants, set with `s-position` on `<dialog s-modal>` (default: center) */
+export type ShiftModalPosition = 'top' | 'bottom' | 'left' | 'right';
+
+/** Menu placement (default: below, aligned to start) */
+export type ShiftMenuPlacement = 'end' | 'top' | 'top-end';
+
+/** Skip link variants */
+export type ShiftSkipLinkVariant = 'secondary' | 'contrast';
 
 /** Tooltip position */
 export type ShiftTooltipPosition = 'top' | 'bottom' | 'left' | 'right';
 
-/** Prose variants */
-export type ShiftProseVariant = 'sm' | 'lg';
+/** Prose variants (use `s-size="sm" | "lg"` for text size) */
+export type ShiftProseVariant = 'full';
 
-/** Input types (for styling variants) */
+/**
+ * @deprecated `s-input` has no value variants. Error styling comes from
+ * `aria-invalid="true"` or `:invalid`; use `s-field-error` for the message.
+ */
 export type ShiftInputVariant = 'error' | 'success';
 
 // =============================================================================
@@ -123,8 +144,21 @@ export type ShiftDisplay =
 // VISIBILITY ATTRIBUTES
 // =============================================================================
 
-/** Responsive breakpoints for hide-on */
+/** Responsive breakpoints for hide-on / show-on */
 export type ShiftBreakpoint = 'sm' | 'md' | 'lg' | 'xl';
+
+/** One or more space-separated breakpoints for s-hide-on, e.g. "sm lg" */
+export type ShiftBreakpointList =
+	| ShiftBreakpoint
+	| `${ShiftBreakpoint} ${ShiftBreakpoint}`
+	| `${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint}`
+	| `${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint} ${ShiftBreakpoint}`;
+
+/** Color scheme override */
+export type ShiftTheme = 'light' | 'dark';
+
+/** Line clamp for truncate (presence = single line) */
+export type ShiftTruncateLines = '2' | '3' | '4';
 
 // =============================================================================
 // BOOLEAN ATTRIBUTE TYPE
@@ -135,6 +169,9 @@ export type ShiftBooleanAttr = boolean | '';
 
 /** Overflow */
 export type ShiftOverflow = 'auto' | 'hidden' | 'scroll' | 'visible';
+
+/** Single-axis overflow */
+export type ShiftOverflowAxis = 'auto' | 'hidden';
 
 /** Pointer events */
 export type ShiftPointer = 'none' | 'auto';
@@ -156,6 +193,25 @@ export type ShiftTouchAction = 'none' | 'pan-x' | 'pan-y' | 'pinch-zoom';
 export type ShiftTapTarget = 'lg' | 'xl';
 
 // =============================================================================
+// SCROLL & FUNCTION ATTRIBUTES
+// =============================================================================
+
+/** Scroll progress bar color */
+export type ShiftScrollProgress = 'secondary' | 'accent' | 'gradient';
+
+/** Scroll reveal animation */
+export type ShiftScrollReveal = 'slide-up' | 'slide-down' | 'slide-left' | 'slide-right' | 'scale';
+
+/** Scroll parallax speed / direction */
+export type ShiftScrollParallax = 'fast' | 'reverse';
+
+/** Scroll rotate direction */
+export type ShiftScrollRotate = 'reverse';
+
+/** Dark-aware intensity */
+export type ShiftDarkAware = 'subtle' | 'strong';
+
+// =============================================================================
 // COMPLETE ATTRIBUTE MAP
 // =============================================================================
 
@@ -168,13 +224,14 @@ export interface ShiftAttributes {
 	's-btn'?: ShiftButtonVariant | ShiftBooleanAttr;
 	's-badge'?: ShiftBadgeVariant | ShiftBooleanAttr;
 	's-surface'?: ShiftSurfaceVariant | ShiftBooleanAttr;
-	's-modal'?: ShiftModalPosition | ShiftBooleanAttr;
+	's-modal'?: ShiftBooleanAttr;
+	's-menu'?: ShiftMenuPlacement | ShiftBooleanAttr;
 	's-tooltip'?: string;
 	's-tooltip-pos'?: ShiftTooltipPosition;
 	's-prose'?: ShiftProseVariant | ShiftBooleanAttr;
-	's-input'?: ShiftInputVariant | ShiftBooleanAttr;
-	's-card'?: ShiftBooleanAttr;
-	's-skip-link'?: ShiftBooleanAttr;
+	's-input'?: ShiftBooleanAttr;
+	's-card'?: ShiftCardVariant | ShiftBooleanAttr;
+	's-skip-link'?: ShiftSkipLinkVariant | ShiftBooleanAttr;
 
 	// Size modifier (composable)
 	's-size'?: ShiftSizeExtended;
@@ -190,22 +247,31 @@ export interface ShiftAttributes {
 	's-justify'?: ShiftJustify;
 	's-items'?: ShiftItems;
 	's-content'?: ShiftContent;
-	's-position'?: ShiftPosition;
+	/** CSS position, or modal side when used on `<dialog s-modal>` */
+	's-position'?: ShiftPosition | ShiftModalPosition;
 	's-inset'?: ShiftInset;
 	's-display'?: ShiftDisplay;
 
 	// Visibility attributes
-	's-hide-on'?: ShiftBreakpoint;
+	's-hide-on'?: ShiftBreakpointList;
+	/**
+	 * Single breakpoint only: each value hides the element outside its range, so a list
+	 * like "sm lg" would hide it at every width.
+	 */
+	's-show-on'?: ShiftBreakpoint;
 	's-overflow'?: ShiftOverflow;
-	's-overflow-x'?: ShiftOverflow;
-	's-overflow-y'?: ShiftOverflow;
+	's-overflow-x'?: ShiftOverflowAxis;
+	's-overflow-y'?: ShiftOverflowAxis;
 	's-pointer'?: ShiftPointer;
-	's-select'?: ShiftSelect;
+	/** Select component when bare on `<select>`, otherwise user-select */
+	's-select'?: ShiftSelect | ShiftBooleanAttr;
 
 	// Boolean attributes (presence-only)
 	's-block'?: ShiftBooleanAttr;
 	's-bordered'?: ShiftBooleanAttr;
 	's-btn-group'?: ShiftBooleanAttr;
+	's-autosize'?: ShiftBooleanAttr;
+	's-card-actions'?: ShiftBooleanAttr;
 	's-card-body'?: ShiftBooleanAttr;
 	's-card-footer'?: ShiftBooleanAttr;
 	's-card-header'?: ShiftBooleanAttr;
@@ -217,6 +283,7 @@ export interface ShiftAttributes {
 	's-card-stack'?: ShiftBooleanAttr;
 	's-checkbox'?: ShiftBooleanAttr;
 	's-collapse'?: ShiftBooleanAttr;
+	's-danger'?: ShiftBooleanAttr;
 	's-dot'?: ShiftBooleanAttr;
 	's-field'?: ShiftBooleanAttr;
 	's-field-label'?: ShiftBooleanAttr;
@@ -229,9 +296,14 @@ export interface ShiftAttributes {
 	's-input-addon'?: ShiftBooleanAttr;
 	's-interactive'?: ShiftBooleanAttr;
 	's-invisible'?: ShiftBooleanAttr;
-	's-isolate'?: ShiftBooleanAttr;
+	's-isolate'?: 'auto' | ShiftBooleanAttr;
 	's-link'?: ShiftBooleanAttr;
 	's-loading'?: ShiftBooleanAttr;
+	's-menu-divider'?: ShiftBooleanAttr;
+	's-menu-item'?: ShiftBooleanAttr;
+	's-menu-items'?: ShiftBooleanAttr;
+	's-menu-label'?: ShiftBooleanAttr;
+	's-menu-trigger'?: ShiftBooleanAttr;
 	's-modal-body'?: ShiftBooleanAttr;
 	's-modal-close'?: ShiftBooleanAttr;
 	's-modal-footer'?: ShiftBooleanAttr;
@@ -240,13 +312,29 @@ export interface ShiftAttributes {
 	's-pill'?: ShiftBooleanAttr;
 	's-radio'?: ShiftBooleanAttr;
 	's-skip-link-group'?: ShiftBooleanAttr;
-	's-sr-only'?: ShiftBooleanAttr;
+	's-sr-only'?: 'focusable' | ShiftBooleanAttr;
+	's-focus:not-sr-only'?: ShiftBooleanAttr;
+	's-focus-within:not-sr-only'?: ShiftBooleanAttr;
 	's-toggle'?: ShiftBooleanAttr;
-	's-truncate'?: ShiftBooleanAttr;
+	's-truncate'?: ShiftTruncateLines | ShiftBooleanAttr;
 	's-visible'?: ShiftBooleanAttr;
 
 	// Touch & mobile attributes
 	's-safe-inset'?: ShiftSafeInset | ShiftBooleanAttr;
 	's-touch-action'?: ShiftTouchAction | ShiftBooleanAttr;
 	's-tap-target'?: ShiftTapTarget | ShiftBooleanAttr;
+
+	// Scroll-driven animation attributes
+	's-scroll-progress'?: ShiftScrollProgress | ShiftBooleanAttr;
+	's-scroll-reveal'?: ShiftScrollReveal | ShiftBooleanAttr;
+	's-scroll-parallax'?: ShiftScrollParallax | ShiftBooleanAttr;
+	's-scroll-rotate'?: ShiftScrollRotate | ShiftBooleanAttr;
+
+	// Theme & CSS function attributes
+	's-theme'?: ShiftTheme | ShiftBooleanAttr;
+	's-auto-contrast'?: ShiftBooleanAttr;
+	's-dark-aware'?: ShiftDarkAware | ShiftBooleanAttr;
+	's-motion-safe'?: ShiftBooleanAttr;
+	's-responsive-padding'?: ShiftBooleanAttr;
+	's-size-aware'?: ShiftBooleanAttr;
 }

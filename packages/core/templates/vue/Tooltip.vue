@@ -14,13 +14,11 @@ export interface TooltipProps {
 	position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
-withDefaults(defineProps<TooltipProps>(), {
-	position: 'top',
-});
+defineProps<TooltipProps>();
 </script>
 
 <template>
-	<span :s-tooltip="position" :s-tooltip-text="text" :title="text">
+	<span :s-tooltip="text" :s-tooltip-pos="position">
 		<slot />
 	</span>
 </template>

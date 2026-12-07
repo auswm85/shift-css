@@ -5,23 +5,26 @@
  * @example
  * <Badge>Default</Badge>
  * <Badge variant="success">Success</Badge>
- * <Badge variant="danger" size="sm">Small Danger</Badge>
+ * <Badge variant="danger" size="sm" pill>Small Danger</Badge>
  */
 
 export interface BadgeProps {
 	/** Badge variant */
-	variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info';
+	variant?: 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'accent' | 'outline' | 'outline-primary' | 'outline-success' | 'outline-warning' | 'outline-danger';
 	/** Badge size */
 	size?: 'sm' | 'lg';
+	/** Pill shape (fully rounded) */
+	pill?: boolean;
 }
 
 withDefaults(defineProps<BadgeProps>(), {
-	variant: 'primary',
+	variant: 'default',
+	pill: false,
 });
 </script>
 
 <template>
-	<span :s-badge="variant" :s-size="size">
+	<span :s-badge="variant === 'default' ? '' : variant" :s-size="size" :s-pill="pill ? '' : undefined">
 		<slot />
 	</span>
 </template>
