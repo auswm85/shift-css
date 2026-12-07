@@ -212,6 +212,20 @@ export const X = forwardRef(({ size, ...rest }: Props, ref) => null);`,
 	expect(names("{['s-tooltip']: 'Save'}")).toEqual(['s-tooltip']);
 	expect(names("{[name]: 'Save'}")).toHaveProperty('error');
 	expect(names(`{[\`s-\${part}\`]: 'Save'}`)).toHaveProperty('error');
+
+	expect(spreadAttributes("on ? { 's-block': '' } : {}", script)).toEqual({
+		attributes: [{ name: 's-block', expression: "on ? '' : undefined" }],
+	});
+	expect(spreadAttributes('on ? { value: a } : undefined', script)).toEqual({
+		attributes: [{ name: 'value', expression: 'on ? a : undefined' }],
+	});
+	expect(spreadAttributes('on ? { value: a } : local', script)).toEqual({
+		attributes: [
+			{ name: 'value', expression: 'on ? a : undefined' },
+			{ name: 'className', expression: "on ? undefined : 's-nope'" },
+		],
+	});
+	expect(names('on ? { value: a } : unknown')).toHaveProperty('error');
 });
 
 test('template checks see the attributes a spread sets', () => {

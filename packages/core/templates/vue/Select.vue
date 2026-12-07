@@ -33,7 +33,8 @@ defineEmits<{
 </script>
 
 <template>
-	<select s-select :s-size="size" :aria-invalid="error || undefined" :value="modelValue"
+	<select s-select :s-size="size" :aria-invalid="error || undefined"
+		v-bind="modelValue === undefined ? {} : { value: modelValue }"
 		@change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
 		<option v-if="placeholder" value="" disabled :selected="!modelValue">{{ placeholder }}</option>
 		<option v-for="option in options" :key="option.value" :value="option.value" :disabled="option.disabled">

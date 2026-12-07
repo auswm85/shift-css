@@ -68,6 +68,14 @@ export default defineConfig({
 			},
 			testMatch: /.*\.contrast\.ts/,
 		},
+		{
+			name: 'templates',
+			use: {
+				...devices['Desktop Chrome'],
+				viewport: { width: 1280, height: 720 },
+			},
+			testMatch: /.*\.render\.ts/,
+		},
 	],
 
 	/* Web server to serve test fixtures */
