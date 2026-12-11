@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.5](https://github.com/auswm85/shift-css/compare/core-v0.8.4...core-v0.8.5) (2026-12-11)
+
+
+### Bug Fixes
+
+* **core:** bump @types/node to version 26.6.6 ([a14cb40](https://github.com/auswm85/shift-css/commit/a14cb40ddccda42e19373bdadf76921da7495e28))
+* **core:** show the first option in Vue Select when nothing is chosen ([#211](https://github.com/auswm85/shift-css/issues/211)) ([e9b5995](https://github.com/auswm85/shift-css/commit/e9b5995e902708e619b808b91fd03679e71c523a))
+* **core:** sync types, templates and exports with the CSS; add drift checks ([#208](https://github.com/auswm85/shift-css/issues/208)) ([4b584ce](https://github.com/auswm85/shift-css/commit/4b584ce5acbffb5f2a8f20991908864e5584f05a))
+
+
+### Maintenance
+
+* **deps-dev:** bump @axe-core/playwright ([#203](https://github.com/auswm85/shift-css/issues/203)) ([ef1cd65](https://github.com/auswm85/shift-css/commit/ef1cd6528f9d7596f9d05bdd506def91834db0b8))
+* **deps-dev:** bump @types/bun from 1.4.4 to 1.4.5 ([#201](https://github.com/auswm85/shift-css/issues/201)) ([ba67538](https://github.com/auswm85/shift-css/commit/ba675382b28cbddca0d3a98f09d8aa1349194730))
+* **deps-dev:** bump @types/node from 26.6.6 to 26.6.11 ([#204](https://github.com/auswm85/shift-css/issues/204)) ([605a5ff](https://github.com/auswm85/shift-css/commit/605a5ff49ccbd5eec32ecbbe2eaf33128f55f086))
+* **deps-dev:** bump @types/react from 19.3.0 to 19.3.3 ([#205](https://github.com/auswm85/shift-css/issues/205)) ([9d44213](https://github.com/auswm85/shift-css/commit/9d44213e2fb5e4588dcea28ef5b7a9addfded593))
+* **deps-dev:** bump the playwright group with 2 updates ([#189](https://github.com/auswm85/shift-css/issues/189)) ([bc344d0](https://github.com/auswm85/shift-css/commit/bc344d0e1aef1fb4fc943137f9d52fb612d698dd))
+* **deps-dev:** bump the playwright group with 2 updates ([#194](https://github.com/auswm85/shift-css/issues/194)) ([193a959](https://github.com/auswm85/shift-css/commit/193a95943fd852470370cfeea01829729df08c16))
+* **deps-dev:** bump the playwright group with 2 updates ([#212](https://github.com/auswm85/shift-css/issues/212)) ([2f0d8c8](https://github.com/auswm85/shift-css/commit/2f0d8c89d1302072e8adeab8035326e7ce14d478))
+* **deps-dev:** bump vue from 3.5.44 to 3.5.45 ([#192](https://github.com/auswm85/shift-css/issues/192)) ([b95eb7f](https://github.com/auswm85/shift-css/commit/b95eb7f2c1ba27b8e88c51b45ca5704ff0bd7936))
+* **deps-dev:** bump vue from 3.5.45 to 3.5.46 ([#202](https://github.com/auswm85/shift-css/issues/202)) ([e14ffde](https://github.com/auswm85/shift-css/commit/e14ffde168d3cdd6ec97765471794db01abb63f1))
+* **deps-dev:** bump vue from 3.5.46 to 3.5.47 ([#216](https://github.com/auswm85/shift-css/issues/216)) ([1aacdc0](https://github.com/auswm85/shift-css/commit/1aacdc0c5c9c85aafb2986b5a72a668e86cba082))
+
 ## [0.8.4](https://github.com/auswm85/shift-css/compare/core-v0.8.3...core-v0.8.4) (2026-10-25)
 
 
