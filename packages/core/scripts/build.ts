@@ -3,8 +3,9 @@
  *
  * Orchestrates the complete build process:
  * 1. Generate tokens from JSON definitions
- * 2. Bundle CSS layers with Lightning CSS
- * 3. Minify for production
+ * 2. Generate types, registry attributes and exports from the CSS
+ * 3. Bundle CSS layers with Lightning CSS, full and minified
+ * 4. Build each module for subpath exports
  */
 
 import { execSync } from 'node:child_process';
@@ -13,7 +14,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { browserslistToTargets, bundle } from 'lightningcss';
-import { isLayerBlock } from './layers.ts';
+import { writeApi } from './generate-api.ts';
+import { BASE_MODULES, isLayerBlock } from './layers.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -83,13 +85,7 @@ const LAYER_OF: Record<string, string> = {
 function buildIndividualLayers(): void {
 	console.log('📦 Building individual layers...');
 
-	// Base layers
-	const layers = [
-		{ name: 'reset', path: 'base/reset.css' },
-		{ name: 'tokens', path: 'tokens/tokens.css' },
-	];
-
-	// Every .css file in the folder is built; the consistency test checks the exports match
+	// Every .css file in the folder is built; generate-api.ts writes the matching exports
 	const listModules = (dir: string) =>
 		readdirSync(join(SRC_DIR, dir))
 			.filter((file) => file.endsWith('.css'))
@@ -104,7 +100,7 @@ function buildIndividualLayers(): void {
 
 	// Build all modules
 	const allModules = [
-		...layers.map((l) => ({ ...l, outputDir: '' })),
+		...BASE_MODULES.map((module) => ({ ...module, outputDir: '' })),
 		...components.map((c) => ({ ...c, outputDir: 'components/' })),
 		...utils.map((u) => ({ ...u, outputDir: 'utils/' })),
 	];
@@ -158,7 +154,12 @@ function build(_options: BuildOptions = {}): void {
 	// Step 1: Generate tokens
 	generateTokens();
 
-	// Step 2: Bundle main CSS
+	// Step 2: Types, registry attributes and exports from the CSS
+	console.log('📦 Generating API files...');
+	const changed = writeApi();
+	console.log(changed.length > 0 ? `✓ Updated ${changed.join(', ')}` : '✓ API files up to date');
+
+	// Step 3: Bundle main CSS
 	const entryPath = join(SRC_DIR, 'index.css');
 
 	if (!existsSync(entryPath)) {
@@ -174,7 +175,7 @@ function build(_options: BuildOptions = {}): void {
 	// Bundle minified version
 	bundleCSS(entryPath, join(DIST_DIR, 'shift.min.css'), true);
 
-	// Step 3: Build individual layers for subpath exports
+	// Step 4: Build individual layers for subpath exports
 	buildIndividualLayers();
 
 	const duration = Date.now() - startTime;
