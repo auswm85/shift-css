@@ -16,8 +16,10 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { Glob } from 'bun';
+import { DEFAULT_VALUES, SINGLE_TOKEN_ATTRIBUTES } from '../scripts/api.config.ts';
+import { generateApi, readApiSources } from '../scripts/generate-api.ts';
 import { generateTokensCSS } from '../scripts/generate-colors.ts';
-import { isLayerBlock } from '../scripts/layers.ts';
+import { BASE_MODULES, isLayerBlock } from '../scripts/layers.ts';
 import {
 	ATTRIBUTE_SELECTOR,
 	allValues,
@@ -50,10 +52,8 @@ import {
 } from './consistency/files.ts';
 import {
 	COUNTER_EXAMPLES,
-	DEFAULT_VALUES,
 	KNOWN_MISSING_CLASSES,
 	LAYERS,
-	SINGLE_TOKEN_ATTRIBUTES,
 	UNCHECKED_BINDINGS,
 	UTILITY_DOCS_PAGES,
 } from './consistency/lists.ts';
@@ -80,7 +80,6 @@ import {
 	componentsOn,
 	dependencyClosure,
 	entries,
-	type RegistryEntry,
 	registry,
 	registryPath,
 	scopeOf,
@@ -90,7 +89,6 @@ import {
 	ABSENT,
 	attributeAliases,
 	attributesDts,
-	declaredTypes,
 	FALSE,
 	isMarker,
 	parseShiftAttributes,
@@ -309,16 +307,10 @@ test('the CSS uses only attribute selectors these checks understand', () => {
 // PACKAGE, BUILD AND ENTRY POINT
 // =============================================================================
 
-/** The base modules build.ts builds besides components and utils: { name, path } */
-const buildScript = read(join(CORE, 'scripts/build.ts'));
-const baseModules = [
-	...buildScript.matchAll(/\{\s*name:\s*'([\w-]+)',\s*path:\s*'([\w/.-]+)'\s*\}/g),
-].map((match) => ({ name: match[1] as string, path: match[2] as string }));
-
 const buildOutputs = new Set([
 	'dist/shift.css',
 	'dist/shift.min.css',
-	...baseModules.map((module) => `dist/${module.name}.css`),
+	...BASE_MODULES.map((module) => `dist/${module.name}.css`),
 	...components.map((name) => `dist/components/${name}.css`),
 	...utils.map((name) => `dist/utils/${name}.css`),
 ]);
@@ -333,38 +325,18 @@ const published = (path: string) => {
 	return listed && (buildOutputs.has(clean) || existsExact(join(CORE, clean)));
 };
 
-describe('package.json', () => {
-	test('exports exactly the entry points the package has', () => {
-		const typeFiles = readdirSync(join(CORE, 'types')).filter((file) => file.endsWith('.d.ts'));
-		const expected: Record<string, unknown> = {
-			'.': { style: './dist/shift.css', default: './dist/shift.css' },
-			'./min': './dist/shift.min.css',
-			...Object.fromEntries(baseModules.map(({ name }) => [`./${name}`, `./dist/${name}.css`])),
-			...Object.fromEntries(
-				components.map((name) => [`./components/${name}`, `./dist/components/${name}.css`])
-			),
-			...Object.fromEntries(utils.map((name) => [`./utils/${name}`, `./dist/utils/${name}.css`])),
-			...Object.fromEntries(
-				typeFiles.map((file) => {
-					const name = file.slice(0, -'.d.ts'.length);
-					return [name === 'index' ? './types' : `./types/${name}`, `./types/${file}`];
-				})
-			),
-			'./registry': './registry/registry.json',
-			'./package.json': './package.json',
-		};
-		const actual: Record<string, unknown> = pkg.exports;
-		const problems = [
-			...Object.keys(expected)
-				.filter((key) => JSON.stringify(actual[key]) !== JSON.stringify(expected[key]))
-				.map((key) => `exports["${key}"] should be ${JSON.stringify(expected[key])}`),
-			...Object.keys(actual)
-				.filter((key) => !(key in expected))
-				.map((key) => `exports["${key}"] is not an entry point the package has; remove it`),
-		];
-		expect(problems).toEqual([]);
-	});
+test('types, registry attributes and exports are generated from the current CSS', () => {
+	const sources = readApiSources();
+	for (const path of Object.keys(sources.css)) filesRead.add(join(SRC, path));
+	const stale = Object.entries(generateApi(sources))
+		.filter(
+			([path, content]) => !existsSync(join(CORE, path)) || read(join(CORE, path)) !== content
+		)
+		.map(([path]) => `packages/core/${path} is out of date: run bun run build`);
+	expect(stale).toEqual([]);
+});
 
+describe('package.json', () => {
 	test('every dist file puts its rules in the layer index.css gives them', () => {
 		// @import "@shift-css/core/components/button" must lose to user CSS, as the full bundle does
 		const dist = join(CORE, 'dist');
@@ -446,7 +418,7 @@ describe('src/index.css', () => {
 			...index.matchAll(/@import\s+(?:url\()?\s*(?:"([^"]+)"|'([^']+)')\s*\)?\s*([^;]*);/g),
 		].map((match) => `${match[1] ?? match[2]} ${(match[3] as string).trim()}`);
 		const expected = [
-			...baseModules.map(({ name, path }) => `./${path} layer(shift.${name})`),
+			...BASE_MODULES.map(({ name, path }) => `./${path} layer(shift.${name})`),
 			...components.map((name) => `./components/${name}.css layer(shift.core)`),
 			...utils.map((name) => `./utils/${name}.css layer(shift.utils)`),
 		];
@@ -460,7 +432,7 @@ describe('src/index.css', () => {
 	test('every CSS file in src/ is built and imported', () => {
 		const known = new Set([
 			join(SRC, 'index.css'),
-			...baseModules.map(({ path }) => join(SRC, path)),
+			...BASE_MODULES.map(({ path }) => join(SRC, path)),
 			...components.map((name) => join(SRC, 'components', `${name}.css`)),
 			...utils.map((name) => join(SRC, 'utils', `${name}.css`)),
 		]);
@@ -698,6 +670,8 @@ describe('registry/registry.json', () => {
 		const problems = validate(registry, schema, schema, 'registry');
 		for (const [key, entry] of Object.entries(entries)) {
 			if (entry.name !== key) problems.push(`registry.components.${key}.name should be "${key}"`);
+			if (entry.description.trim() === '')
+				problems.push(`registry.components.${key}.description: describe the component`);
 		}
 		expect(problems).toEqual([]);
 	});
@@ -797,29 +771,6 @@ describe('registry/registry.json', () => {
 		}
 		expect(problems).toEqual([]);
 	});
-
-	test('listed attributes match the ones each component CSS uses', () => {
-		const problems: string[] = [];
-		const cssOf = (entry: RegistryEntry) => parseCss([join(SRC, entry.files.css)]).attributes;
-		for (const [name, entry] of Object.entries(entries)) {
-			const deps = dependencyClosure(name).map((dep) => entries[dep] as RegistryEntry);
-			const own = cssOf(entry);
-			const usable = new Set([...own.keys(), ...deps.flatMap((dep) => [...cssOf(dep).keys()])]);
-			const listed = new Set([...entry.attributes, ...deps.flatMap((dep) => dep.attributes)]);
-			for (const attribute of entry.attributes) {
-				if (!usable.has(attribute)) {
-					problems.push(
-						`registry ${name}: "${attribute}" is not used by ${entry.files.css} or its registryDependencies`
-					);
-				}
-			}
-			for (const attribute of own.keys()) {
-				if (!listed.has(attribute))
-					problems.push(`registry ${name}: add "${attribute}" to attributes`);
-			}
-		}
-		expect(problems).toEqual([]);
-	});
 });
 
 // =============================================================================
@@ -833,100 +784,11 @@ describe('types', () => {
 		expect(memberProblems).toEqual([]);
 	});
 
-	test('ShiftAttributes has a key for every attribute in the CSS, and only those', () => {
-		const missing = [...api.attributes.keys()]
-			.filter((name) => !types.has(name))
-			.map((name) => `ShiftAttributes: add '${name}'`);
-		const stale = [...types.keys()]
-			.filter((name) => !api.attributes.has(name))
-			.map((name) => `ShiftAttributes: remove '${name}' (no CSS uses it)`);
-		expect([...missing, ...stale]).toEqual([]);
-	});
-
 	test('every ShiftAttributes type resolves to string literals', () => {
 		const unresolved = [...types].flatMap(([name, union]) =>
 			union.unresolved.map((part) => `ShiftAttributes '${name}': can't resolve type "${part}"`)
 		);
 		expect(unresolved).toEqual([]);
-	});
-
-	test('value unions match the values the CSS styles', () => {
-		const problems: string[] = [];
-		for (const [name, values] of api.attributes) {
-			const cssValues = allValues(values);
-			const union = types.get(name);
-			if (union === undefined) continue;
-			if (union.free !== api.freeText.has(name)) {
-				problems.push(
-					union.free
-						? `'${name}': typed as any string, but the CSS only styles specific values; list them`
-						: `'${name}': the CSS shows the value as text (attr()), so type it as string`
-				);
-				continue;
-			}
-			if (union.free) continue;
-			// Presence (ShiftBooleanAttr) is allowed exactly when a bare [s-x] selector exists
-			const presence = union.markers.has('') || union.markers.has(TRUE);
-			if (presence && !values.bare) {
-				problems.push(
-					`'${name}': no [${name}] selector styles it without a value; remove ShiftBooleanAttr`
-				);
-			}
-			if (!presence && values.bare) {
-				problems.push(`'${name}': [${name}] styles it without a value; add ShiftBooleanAttr`);
-			}
-			for (const list of union.lists) {
-				if (SINGLE_TOKEN_ATTRIBUTES.includes(name)) {
-					problems.push(`'${name}': takes a single value; remove the list type`);
-					break;
-				}
-				for (const value of list) {
-					if (!values.tokens.has(value)) {
-						problems.push(
-							`'${name}': '${value}' can't be part of a list (no [${name}~="${value}"] selector); remove it from the list type`
-						);
-					}
-				}
-			}
-			const defaults = DEFAULT_VALUES[name] ?? [];
-			for (const value of cssValues) {
-				if (!union.values.includes(value)) problems.push(`'${name}': add '${value}' to its type`);
-			}
-			for (const value of union.values) {
-				if (!cssValues.has(value) && !defaults.includes(value)) {
-					problems.push(`'${name}': '${value}' has no CSS; remove it from the type`);
-				}
-			}
-		}
-		expect(problems).toEqual([]);
-	});
-
-	test('types/index.d.ts re-exports every type in attributes.d.ts, from a file that exists', () => {
-		const index = stripTsComments(read(join(CORE, 'types/index.d.ts')));
-		const problems: string[] = [];
-		const exported = new Set<string>();
-		for (const match of index.matchAll(
-			/export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g
-		)) {
-			const module = (match[2] as string).replace(/\.js$/, '.d.ts');
-			if (!existsExact(join(CORE, 'types', module)))
-				problems.push(`types/index.d.ts: '${match[2]}' does not exist`);
-			for (const name of (match[1] as string).split(',')) {
-				const clean = name
-					.trim()
-					.replace(/^type\s+/, '')
-					.split(/\s+as\s+/)[0] as string;
-				if (clean) exported.add(clean);
-			}
-		}
-		for (const name of declaredTypes) {
-			if (!exported.has(name)) problems.push(`types/index.d.ts: add ${name} to the export list`);
-		}
-		for (const name of exported) {
-			if (!declaredTypes.includes(name))
-				problems.push(`types/index.d.ts: ${name} is not declared in attributes.d.ts`);
-		}
-		expect(problems).toEqual([]);
 	});
 
 	test('attributes.d.ts is read by this suite', () => {

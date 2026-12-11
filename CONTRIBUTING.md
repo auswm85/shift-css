@@ -101,7 +101,7 @@ shift-css/
 │   │   │   └── utils/           # flex, functions, layout, scroll, spacing,
 │   │   │                        # touch, typography, visibility
 │   │   ├── tokens/              # Token definitions (colors, semantic, spacing JSON)
-│   │   ├── scripts/             # build.ts, generate-colors.ts, check-size.ts
+│   │   ├── scripts/             # build.ts, generate-colors.ts, generate-api.ts, check-size.ts
 │   │   ├── types/               # Published TypeScript types for s-* attributes
 │   │   ├── registry/            # Component registry used by the CLI
 │   │   ├── templates/           # Astro, React and Vue component wrappers
@@ -137,8 +137,9 @@ Branch naming conventions:
 
 #### Adding a New Component
 
-A component touches the CSS, `src/index.css`, package exports, the registry, types, three
-framework templates and the docs. Follow the checklist in
+A component touches the CSS, `src/index.css`, the registry, three framework templates and the
+docs; `bun run build` generates its package export, registry attributes and types from the CSS.
+Follow the checklist in
 [AGENTS.md](AGENTS.md#one-component-many-files); `bun run test` fails and names anything you missed.
 
 #### Modifying Tokens
@@ -372,7 +373,8 @@ packages/core/tests/
 │   └── fixtures/                # Test HTML files
 ├── utils.test.ts                # Utility functions
 ├── generator.test.ts            # Token generation
-├── consistency.test.ts          # CSS vs exports, registry, types, templates and docs
+├── consistency.test.ts          # CSS vs generated files, registry, templates and docs
+├── generate-api.test.ts         # types, registry attributes and exports generator
 └── types.probe.tsx              # Compiled by `bun run typecheck` to check the React types
 ```
 

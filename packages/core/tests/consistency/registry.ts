@@ -8,6 +8,7 @@ import { CORE, read, SRC } from './files.ts';
 
 export interface RegistryEntry {
 	name: string;
+	description: string;
 	files: { css: string };
 	attributes: string[];
 	registryDependencies: string[];
