@@ -51,11 +51,12 @@
         "s-card-title",
         "s-card-subtitle",
         "s-card-actions",
-        "s-card-icon",
+        "s-surface",
         "s-interactive",
-        "s-horizontal",
         "s-link",
+        "s-horizontal",
         "s-size",
+        "s-card-icon",
         "s-card-grid",
         "s-card-stack"
       ]
@@ -113,9 +114,9 @@
         "s-menu-trigger",
         "s-menu-items",
         "s-menu-item",
+        "s-danger",
         "s-menu-divider",
-        "s-menu-label",
-        "s-danger"
+        "s-menu-label"
       ]
     },
     "modal": {
@@ -136,12 +137,12 @@
       ],
       "attributes": [
         "s-modal",
+        "s-size",
+        "s-position",
         "s-modal-header",
         "s-modal-body",
         "s-modal-footer",
-        "s-modal-close",
-        "s-size",
-        "s-position"
+        "s-modal-close"
       ]
     },
     "prose": {

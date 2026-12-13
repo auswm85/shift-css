@@ -104,10 +104,6 @@ export const attributesDtsPath = join(CORE, 'types/attributes.d.ts');
 export const attributesDts = read(attributesDtsPath);
 export const attributeAliases = typeAliases(attributesDts);
 
-export const declaredTypes = [
-	...stripTsComments(attributesDts).matchAll(/export\s+(?:type|interface)\s+(\w+)/g),
-].map((match) => match[1] as string);
-
 /** ShiftAttributes keys and the union each one allows, plus members that aren't `'s-x'?: T;` */
 export function parseShiftAttributes(): { types: Map<string, TypeUnion>; problems: string[] } {
 	const code = stripTsComments(attributesDts);

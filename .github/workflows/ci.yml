@@ -84,6 +84,16 @@ jobs:
       - name: Build packages
         run: bun run build
 
+      # The build regenerates tokens, types, registry attributes and exports from source
+      - name: Check generated files are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git --no-pager diff
+            echo "::error::Generated files are out of date. Run bun run build and commit the result."
+            exit 1
+          fi
+
       - name: Check bundle size
         if: needs.changes.outputs.core == 'true'
         run: cd packages/core && bun run check:size

@@ -6,17 +6,6 @@
 /** The cascade layers, in order. src/index.css, the docs and the CLI must all use these. */
 export const LAYERS = ['shift.reset', 'shift.tokens', 'shift.core', 'shift.utils'];
 
-/** Attribute values that are the CSS default, so they need no selector of their own. */
-export const DEFAULT_VALUES: Record<string, string[]> = {
-	's-tooltip-pos': ['top'],
-};
-
-/**
- * Attributes with `~=` selectors where a space-separated list is still wrong. Each
- * s-show-on value hides the element outside its range, so "sm lg" hides it everywhere.
- */
-export const SINGLE_TOKEN_ATTRIBUTES = ['s-show-on'];
-
 /**
  * Bound attributes these checks can't follow, keyed by `file attribute={expression}`, with the
  * reason. Keep this short: prefer code the checks can read.

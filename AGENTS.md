@@ -21,7 +21,7 @@ Run it before calling a change done. It takes a few seconds. Browser tests are s
 | :--- | :--- |
 | `packages/core/src/` | **Source of truth.** CSS for `base/`, `components/`, `utils/`, wired together in `index.css` |
 | `packages/core/tokens/*.json` | Design tokens → generated into `src/tokens/tokens.css` |
-| `packages/core/scripts/` | `build.ts` (Lightning CSS bundling), `generate-colors.ts` (tokens), `check-size.ts` |
+| `packages/core/scripts/` | `build.ts` (Lightning CSS bundling), `generate-colors.ts` (tokens), `generate-api.ts` + `api.config.ts` (types, registry attributes, exports), `check-size.ts` |
 | `packages/core/types/` | Published TS types for `s-*` attributes (`attributes.d.ts`) + React/Vue augmentations |
 | `packages/core/registry/` | `registry.json`: component metadata used by the CLI (`shift-css add`) |
 | `packages/core/templates/` | Astro, React and Vue wrappers the CLI copies into user projects |
@@ -32,7 +32,10 @@ Run it before calling a change done. It takes a few seconds. Browser tests are s
 
 **Generated, do not edit:** `packages/core/src/tokens/tokens.css` (edit `tokens/*.json`, then
 `cd packages/core && bun run build:tokens`), `dist/`, `CHANGELOG.md` files and package versions
-(Release Please owns those).
+(Release Please owns those). `bun run build` also writes, from the CSS and
+`scripts/api.config.ts`: `types/attributes.d.ts`, `types/index.d.ts`, the `attributes` lists in
+`registry/registry.json` and the `exports` in `packages/core/package.json`. Commit them; CI fails
+when a build changes them.
 
 ## One component, many files
 
@@ -43,19 +46,22 @@ fails when an entry is no longer needed). Adding component `foo`:
 
 1. `packages/core/src/components/foo.css`, styles inside `:where()` for low specificity
 2. `packages/core/src/index.css`: `@import "./components/foo.css" layer(shift.core);`
-3. `packages/core/package.json` exports: `"./components/foo": "./dist/components/foo.css"`
-   (`build.ts` picks up new files automatically)
-4. `packages/core/registry/registry.json`: entry under `components` and `templates`
-5. `packages/core/types/attributes.d.ts`: every `s-foo*` attribute and value union
-6. `packages/core/templates/{astro,react,vue}/Foo.*`: the same props, values and defaults in
+3. `bun run build`: writes the export, the registry entry's `attributes` and the
+   `ShiftAttributes` types. Fill in the new entry's `description` (and `category`,
+   `customizationPoints`, `registryDependencies`) in `packages/core/registry/registry.json`, and
+   add its `templates`
+4. `packages/core/scripts/api.config.ts`: a public name and description for each value type
+   users import (`ShiftFooVariant`); without one, ShiftAttributes uses an inline union. Space-
+   separated (`~=`) attributes need a list type there; the build says so
+5. `packages/core/templates/{astro,react,vue}/Foo.*`: the same props, values and defaults in
    all three, offering every value `foo.css` styles
-7. `apps/docs/src/content/docs/components/foo.mdx` and `apps/docs/src/data/navigation.ts`, which
+6. `apps/docs/src/content/docs/components/foo.mdx` and `apps/docs/src/data/navigation.ts`, which
    must mention every `s-foo*` attribute
-8. Markup in `packages/core/tests/e2e/fixtures/components.html` plus a case in
+7. Markup in `packages/core/tests/e2e/fixtures/components.html` plus a case in
    `components.visual.ts`. Only button, card, input, skip-link and surface are covered today.
 
-Adding a value (e.g. `s-btn="info"`) means: CSS selector, type union, registry if it is a new
-attribute, and templates/docs that list variants. Removing one means the same in reverse.
+Adding a value (e.g. `s-btn="info"`) means: the CSS selector, `bun run build` (types and registry
+follow), and templates/docs that list variants. Removing one means the same in reverse.
 
 ## Conventions
 

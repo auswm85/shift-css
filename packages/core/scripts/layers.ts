@@ -17,3 +17,9 @@ export function isLayerBlock(code: string, layer: string): boolean {
 	}
 	return false;
 }
+
+/** Built to dist/ and exported besides components/ and utils/ */
+export const BASE_MODULES = [
+	{ name: 'reset', path: 'base/reset.css' },
+	{ name: 'tokens', path: 'tokens/tokens.css' },
+];
