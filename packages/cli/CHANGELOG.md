@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.5](https://github.com/auswm85/shift-css/compare/cli-v0.5.4...cli-v0.5.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **core:** sync types, templates and exports with the CSS; add drift checks ([#208](https://github.com/auswm85/shift-css/issues/208)) ([4b584ce](https://github.com/auswm85/shift-css/commit/4b584ce5acbffb5f2a8f20991908864e5584f05a))
+* **deps:** bump @clack/prompts from 1.8.1 to 1.9.0 ([#191](https://github.com/auswm85/shift-css/issues/191)) ([3349a29](https://github.com/auswm85/shift-css/commit/3349a2964d8f908dac166b4b3ddd60a082f4d6af))
+
+
+### Maintenance
+
+* **cli:** bump @types/node to version 26.6.6 ([949e260](https://github.com/auswm85/shift-css/commit/949e260315f676e792cbbfb174b557b5f26c2dbf))
+* **deps-dev:** bump @types/bun from 1.4.4 to 1.4.5 ([#201](https://github.com/auswm85/shift-css/issues/201)) ([ba67538](https://github.com/auswm85/shift-css/commit/ba675382b28cbddca0d3a98f09d8aa1349194730))
+* **deps-dev:** bump @types/node from 26.6.11 to 26.6.12 ([#221](https://github.com/auswm85/shift-css/issues/221)) ([36149c3](https://github.com/auswm85/shift-css/commit/36149c3b283c8f56bb037973906c4eb758d3fd5d))
+* **deps-dev:** bump @types/node from 26.6.6 to 26.6.11 ([#204](https://github.com/auswm85/shift-css/issues/204)) ([605a5ff](https://github.com/auswm85/shift-css/commit/605a5ff49ccbd5eec32ecbbe2eaf33128f55f086))
+* **deps-dev:** bump tsx from 4.23.15 to 4.23.16 ([#222](https://github.com/auswm85/shift-css/issues/222)) ([a39249a](https://github.com/auswm85/shift-css/commit/a39249aa3368c2bc92c8cccf1f1a91fb426f1f51))
+* **deps-dev:** bump typescript from 7.0.2 to 7.1.2 ([#226](https://github.com/auswm85/shift-css/issues/226)) ([438dad1](https://github.com/auswm85/shift-css/commit/438dad18a920e80a3f02121d12e2ddcaefc604c8))
+
 ## [0.5.4](https://github.com/auswm85/shift-css/compare/cli-v0.5.3...cli-v0.5.4) (2026-10-25)
 
 
