@@ -30,14 +30,7 @@ export type ShiftSizeExtended = ShiftSize | 'full';
 
 /** Button variants */
 export type ShiftButtonVariant =
-	| 'primary'
-	| 'secondary'
-	| 'ghost'
-	| 'link'
-	| 'outline'
-	| 'danger'
-	| 'success'
-	| 'warning';
+	'primary' | 'secondary' | 'ghost' | 'link' | 'outline' | 'danger' | 'success' | 'warning';
 
 /** Card variants */
 export type ShiftCardVariant = 'flat' | 'elevated' | 'outline' | 'feature';
@@ -127,12 +120,7 @@ export type ShiftInset = '0' | 'auto';
 
 /** Display */
 export type ShiftDisplay =
-	| 'block'
-	| 'inline'
-	| 'inline-block'
-	| 'contents'
-	| 'inline-flex'
-	| 'inline-grid';
+	'block' | 'inline' | 'inline-block' | 'contents' | 'inline-flex' | 'inline-grid';
 
 /** Scroll progress bar color */
 export type ShiftScrollProgress = 'secondary' | 'accent' | 'gradient';
