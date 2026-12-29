@@ -95,8 +95,9 @@ follow), and templates/docs that list variants. Removing one means the same in r
   modal side when used on `<dialog s-modal>`.
 - **Tooltip**: the text is the attribute value, `s-tooltip="Save"`; position is `s-tooltip-pos`.
 - **Exact vs token values**: `[s-flex="col"]` matches only the whole value, so `s-flex="col wrap"`
-  is not a column. Space-separated lists only work for `~=` selectors (`s-hide-on="sm lg"`,
-  `s-flex="wrap"`). Exception: `s-show-on` takes one breakpoint, because a list hides the
+  is not a column. Wrap with `s-wrap` (`s-flex="col" s-wrap`); `s-flex="wrap"` and
+  `s-flex="nowrap"` are deprecated. Space-separated lists only work for `~=` selectors
+  (`s-hide-on="sm lg"`). Exception: `s-show-on` takes one breakpoint, because a list hides the
   element at every width. The consistency test enforces this.
 - **Presence-only attributes take no value**: `<input s-input>`, not `s-input="error"` (it
   matches `[s-input]` but nothing styles the value). Only attributes the CSS reads with `attr()`

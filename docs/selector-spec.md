@@ -416,7 +416,8 @@ Semantic attributes define the layout skeleton:
 <div s-flex="col">Vertical stack</div>
 <div s-flex="center">Centered content</div>
 <div s-flex="between">Space between, vertically centered</div>
-<div s-flex="row wrap">Wrapping row</div>
+<div s-flex s-wrap>Wrapping row</div>
+<div s-flex="col" s-wrap>Wrapping column</div>
 ```
 
 | Attribute              | CSS Output                                |
@@ -427,7 +428,9 @@ Semantic attributes define the layout skeleton:
 | `s-flex="center"`      | `align-items: center; justify-content: center` |
 | `s-flex="between"`     | `justify-content: space-between; align-items: center` |
 | `s-flex="stack"`       | `flex-direction: column`                  |
-| `s-flex~="wrap"`       | `flex-wrap: wrap`                         |
+| `s-wrap`               | `flex-wrap: wrap`                         |
+| `s-wrap="reverse"`     | `flex-wrap: wrap-reverse`                 |
+| `s-wrap="nowrap"`      | `flex-wrap: nowrap`                       |
 
 #### Grid Layout
 
