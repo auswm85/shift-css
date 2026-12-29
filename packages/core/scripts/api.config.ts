@@ -58,7 +58,10 @@ export const TYPE_ALIASES: Record<string, TypeAlias> = {
 		description: 'Extended size scale (includes full)',
 	},
 
-	ShiftFlexVariant: { attribute: 's-flex', description: 'Flex direction and patterns' },
+	ShiftFlexVariant: {
+		attribute: 's-flex',
+		description: 'Flex direction and patterns. `wrap` and `nowrap` are deprecated. Use `s-wrap`.',
+	},
 	ShiftGridColumns: { attribute: 's-grid', description: 'Grid column counts' },
 	ShiftGridRows: { attribute: 's-grid-rows', description: 'Grid row counts' },
 	ShiftColSpan: { attribute: 's-col-span', description: 'Column span' },

@@ -67,12 +67,24 @@
   align-items: center;
 }
 
-/* Flex wrap */
+/* Keep the legacy tokens before s-wrap so the explicit modifier wins. */
 [s-flex~="wrap"] {
   flex-wrap: wrap;
 }
 
 [s-flex~="nowrap"] {
+  flex-wrap: nowrap;
+}
+
+[s-wrap] {
+  flex-wrap: wrap;
+}
+
+[s-wrap="reverse"] {
+  flex-wrap: wrap-reverse;
+}
+
+[s-wrap="nowrap"] {
   flex-wrap: nowrap;
 }
 
