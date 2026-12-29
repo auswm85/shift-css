@@ -75,7 +75,7 @@ export type ShiftTheme = 'dark' | 'light';
 /** Dark-aware intensity */
 export type ShiftDarkAware = 'subtle' | 'strong';
 
-/** Flex direction and patterns */
+/** Flex direction and patterns. `wrap` and `nowrap` are deprecated. Use `s-wrap`. */
 export type ShiftFlexVariant =
 	| 'row'
 	| 'col'
@@ -265,6 +265,7 @@ export interface ShiftAttributes {
 
 	// utils/layout.css
 	's-flex'?: ShiftFlexVariant | ShiftBooleanAttr;
+	's-wrap'?: 'reverse' | 'nowrap' | ShiftBooleanAttr;
 	's-justify'?: ShiftJustify;
 	's-items'?: ShiftItems;
 	's-content'?: ShiftContent;

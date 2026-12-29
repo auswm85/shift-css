@@ -69,13 +69,25 @@ Shift CSS uses **semantic attribute selectors** for structural layout patterns. 
 
 ### Flex Wrap
 
-Use `wrap` or `nowrap` on their own. They can't be combined with direction or pattern values,
-because those match the whole attribute (`s-flex="col wrap"` is not a column):
+Use `s-wrap` with any flex direction or pattern. Directions and patterns match the entire
+`s-flex` value, so `s-flex="col wrap"` produces a wrapping row. For a wrapping column,
+give the container a height and add `s-wrap` to `s-flex="col"`.
 
 ```html
-<div s-flex="wrap">Wrapping flex row</div>
-<div s-flex="nowrap">Non-wrapping flex row</div>
+<div s-flex s-wrap>…</div>
+<div s-flex="col" s-wrap style="height: 20rem">…</div>
+<div s-flex="between" s-wrap="reverse">…</div>
+<div s-flex s-wrap="nowrap">…</div>
 ```
+
+| Attribute | Effect |
+|-----------|--------|
+| `s-wrap` | Wrap onto new rows or columns |
+| `s-wrap="reverse"` | Stack the lines in reverse order |
+| `s-wrap="nowrap"` | Keep items on one line |
+
+`s-flex="wrap"` and `s-flex="nowrap"` are deprecated but still work.
+If both attributes are present, `s-wrap` takes precedence.
 
 ### Alignment Modifiers
 
@@ -112,7 +124,7 @@ Combine with alignment attributes for fine control:
 When items wrap onto several lines, `s-content` aligns the lines (`align-content`):
 
 ```html
-<div s-flex="wrap" s-content="between" style="height: 20rem">…</div>
+<div s-flex s-wrap s-content="between" style="height: 20rem">…</div>
 ```
 
 | Attribute | CSS Value |
