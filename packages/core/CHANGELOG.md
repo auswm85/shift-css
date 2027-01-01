@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1](https://github.com/auswm85/shift-css/compare/core-v0.9.0...core-v0.9.1) (2027-01-01)
+
+
+### Maintenance
+
+* **deps-dev:** bump @types/bun from 1.4.5 to 1.5.0 ([#231](https://github.com/auswm85/shift-css/issues/231)) ([3eaaba3](https://github.com/auswm85/shift-css/commit/3eaaba3eb14e623616c15939e20bbab241cc7635))
+* **deps-dev:** bump vue from 3.5.47 to 3.5.48 ([#232](https://github.com/auswm85/shift-css/issues/232)) ([cb0573a](https://github.com/auswm85/shift-css/commit/cb0573a41507e5c0675d2f4911c47ded547cbd76))
+
 ## [0.9.0](https://github.com/auswm85/shift-css/compare/core-v0.8.4...core-v0.9.0) (2026-12-29)
 
 
