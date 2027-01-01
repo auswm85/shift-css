@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.6](https://github.com/auswm85/shift-css/compare/cli-v0.5.5...cli-v0.5.6) (2027-01-01)
+
+
+### Maintenance
+
+* **deps-dev:** bump @types/bun from 1.4.5 to 1.5.0 ([#231](https://github.com/auswm85/shift-css/issues/231)) ([3eaaba3](https://github.com/auswm85/shift-css/commit/3eaaba3eb14e623616c15939e20bbab241cc7635))
+
 ## [0.5.5](https://github.com/auswm85/shift-css/compare/cli-v0.5.4...cli-v0.5.5) (2026-12-30)
 
 
